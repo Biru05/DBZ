@@ -1,0 +1,10 @@
+(function(g){'use strict';
+ const cycle={AGL:'STR',STR:'PHY',PHY:'INT',INT:'TEQ',TEQ:'AGL'};
+ function typeMultiplier(a,b,enabled){if(!enabled||!a||!b)return 1;return cycle[a]===b?1.2:cycle[b]===a?.8:1;}
+ function plan(a,b,options={}){const saga=a.mode==='Saga Power';if(a.mode!==b.mode)throw Error('Fighters must use the same battle system.');const maxHp=saga?[100,100]:[a.hp,b.hp];if(maxHp.some(v=>!Number.isFinite(v)||v<=0))throw Error('Both fighters need positive finite HP.');const ps=[a,b],hp=[...maxHp],events=[],counts=[0,0];let turn=0;const equal=saga?a.power===b.power:a.hp===b.hp&&a.atk===b.atk&&(a.def||0)===(b.def||0)&&typeMultiplier(a.element,b.element,options.typeAdv)===1;const first=saga?(a.power>=b.power?0:1):(a.atk>=b.atk?0:1);
+ function hit(actor){let p=ps[actor],q=ps[1-actor],superHit=(counts[actor]+1)%3===0;counts[actor]++;const mult=typeMultiplier(p.element,q.element,options.typeAdv);let damage=saga?+(8+22*p.power/(a.power+b.power)).toFixed(1):Math.max(1,Math.round((.32*p.atk-.10*(q.def||0))*(superHit?1.65:1)*mult));return {damage,superHit:saga?false:superHit,mult:saga?1:mult,move:saga?['Rush combo','Ki blast','Meteor strike','Energy wave'][(counts[actor]-1)%4]:superHit?(p.superAttack||'Super energy wave'):counts[actor]%2?'Rush combo':'Ki blast'};}
+ if(equal){for(let i=0;i<40&&hp[0]>0;i++){let h=saga?{damage:20,move:'Power clash',superHit:false,mult:1}:hit(0);hp[0]=Math.max(0,hp[0]-h.damage);hp[1]=Math.max(0,hp[1]-h.damage);events.push({turn:++turn,attacker:2,...h,hp:[...hp]});}return {events,winner:null,maxHp,reason:hp[0]===0?'Equal combat stats':'Turn limit'};}
+ for(let round=0;round<40&&hp.every(v=>v>0);round++){for(let actor of [first,1-first]){let h=hit(actor);hp[1-actor]=Math.max(0,+(hp[1-actor]-h.damage).toFixed(1));events.push({turn:++turn,attacker:actor,...h,hp:[...hp]});if(hp[1-actor]<=0)break;}}
+ return {events,winner:hp.every(v=>v>0)?null:hp[0]>0?0:1,maxHp,reason:hp.every(v=>v>0)?'Turn limit':'Knockout'};}
+ g.BattleEngine={plan,typeMultiplier};if(typeof module!=='undefined')module.exports=g.BattleEngine;
+})(typeof window==='undefined'?globalThis:window);
