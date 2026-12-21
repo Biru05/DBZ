@@ -1,77 +1,2149 @@
-(()=>{'use strict';
-const root=document.getElementById('app'),S={rows:[],motion:true,profiles:[],mode:'Dokkan',typeAdv:true,rarity:'All rarities',variant:'All variants',pick:[null,null],slot:0,page:'roster',search:'',series:'All series',saga:'All sagas',limit:48,stage:0,speed:1,history:[],timer:null,paused:false,index:0};
-const E=(tag,cls,text,parent)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;if(parent)parent.append(n);return n;};
-const button=(text,fn,parent,cls='btn')=>{let b=E('button',cls,text,parent);b.type='button';b.onclick=fn;return b;};
-const activeAnimations=new Set(),effectTimers=new Set();
-const canMove=()=>S.motion!==false&&(!window.matchMedia||!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-function later(fn,ms){let id=setTimeout(()=>{effectTimers.delete(id);fn();},ms);effectTimers.add(id);return id;}
-function animateNode(node,frames,opts){if(!canMove()||!node||typeof node.animate!=='function')return null;let a=node.animate(frames,opts);activeAnimations.add(a);const done=()=>activeAnimations.delete(a);a.onfinish=done;a.oncancel=done;return a;}
-function clearEffects(){effectTimers.forEach(clearTimeout);effectTimers.clear();activeAnimations.forEach(a=>a.cancel());activeAnimations.clear();document.body.style.overflow='';S.peek=null;S.expanded=false;}
-function popClose(node,after){if(!node||node.classList.contains('closing'))return;node.classList.add('closing');const remove=()=>{node.remove();if(after)after();};if(canMove())later(remove,180);else remove();}
-function hidePeek(){if(S.peek){let old=S.peek;S.peek=null;popClose(old);}}
-function quickPeek(r,anchor){hidePeek();const p=E('aside','peek-card',undefined,root);S.peek=p;p.setAttribute('aria-hidden','true');portrait(r,p,'peek-art');const t=E('div','peek-content',undefined,p);E('small','eyebrow',r.mode+' / QUICK LOOK',t);E('b','peek-name',r.name,t);E('p','',r.title,t);if(r.mode==='Saga Power')E('strong','',fmt(r.power)+' POWER',t);else E('strong','',`HP ${fmt(r.hp)} · ATK ${fmt(r.atk)}${r.def===null?'':' · DEF '+fmt(r.def)}`,t);if(r.superAttack)E('p','peek-super',r.superAttack,t);E('small','',r.basis,t);const rect=anchor.getBoundingClientRect(),w=Math.min(350,window.innerWidth-24),h=220;p.style.width=w+'px';p.style.left=Math.max(12,Math.min(rect.left,window.innerWidth-w-12))+'px';p.style.top=Math.max(12,Math.min(rect.top-h-10,window.innerHeight-h-12))+'px';}
-function attachPeek(card,r,index){card.style.setProperty('--card-delay',Math.min(index,11)*22+'ms');let pending=null;card.addEventListener('pointerenter',()=>{pending=later(()=>{if(card.isConnected)quickPeek(r,card);},200);});const leave=()=>{clearTimeout(pending);effectTimers.delete(pending);hidePeek();};card.addEventListener('pointerleave',leave);card.addEventListener('focus',()=>quickPeek(r,card));card.addEventListener('blur',leave);card.addEventListener('pointermove',e=>{if(!canMove())return;const b=card.getBoundingClientRect();card.style.setProperty('--tilt-x',((e.clientY-b.top)/Math.max(1,b.height)-.5)*-5+'deg');card.style.setProperty('--tilt-y',((e.clientX-b.left)/Math.max(1,b.width)-.5)*7+'deg');});card.addEventListener('pointerleave',()=>{card.style.setProperty('--tilt-x','0deg');card.style.setProperty('--tilt-y','0deg');});}
-function motionControls(parent){const b=button(S.motion?'MOTION ON':'MOTION OFF',()=>{S.motion=!S.motion;root.classList.toggle('motion-off',!S.motion);if(!S.motion){activeAnimations.forEach(a=>a.cancel());activeAnimations.clear();}b.textContent=S.motion?'MOTION ON':'MOTION OFF';b.setAttribute('aria-pressed',String(S.motion));},parent,'motion-toggle');b.setAttribute('aria-pressed',String(S.motion));b.title='Toggle decorative character and interface animations';}
-function rigFighter(g,side){g.dataset.side=side;g.style.setProperty('--fighter-hue',side===0?'255,164,55':'80,217,255');const content=g.querySelector('image')||g.querySelector('.body');if(content){if(content.tagName.toLowerCase()==='image'){const wrap=svgEl('g',{class:'motion-sprite'},g);wrap.append(content);}else content.classList.add('motion-sprite');}g.querySelector('ellipse')?.classList.add('fighter-shadow');const ring=svgEl('ellipse',{cx:0,cy:8,rx:76,ry:16,fill:'none',stroke:side===0?'#ffd178':'#80e9ff','stroke-width':2,class:'energy-ring'},g);ring.setAttribute('opacity','.55');for(let j=0;j<7;j++)svgEl('circle',{cx:-65+j*21,cy:0,r:j%2?2:3,fill:side===0?'#ffe492':'#b9f7ff',class:'ki-mote',style:'animation-delay:'+(-j*.37)+'s'},g);}
-function pauseVisuals(paused){S.arena?.classList.toggle('is-paused',paused);activeAnimations.forEach(a=>{if(paused)a.pause();else a.play();});S.banner.textContent=paused?'PAUSED':'';}
-function toggleArena(){S.expanded=!S.expanded;root.classList.toggle('arena-expanded',S.expanded);document.body.style.overflow=S.expanded?'hidden':'';S.expand.textContent=S.expanded?'↙ COLLAPSE ARENA':'↗ EXPAND ARENA';S.expand.setAttribute('aria-pressed',String(S.expanded));}
-function combatFX(e){if(!S.arena?.isConnected)return;const duration=760/S.speed,side=e.attacker,svg=S.svg,fx=svgEl('g',{class:'combat-fx','pointer-events':'none'},svg);if(side===2){const c=svgEl('circle',{cx:600,cy:225,r:60,fill:'#fff3b6',opacity:.6},fx);animateNode(c,[{transform:'scale(.2)',opacity:1},{transform:'scale(2.5)',opacity:0}],{duration});later(()=>fx.remove(),duration);return;}const sign=side===0?1:-1,start=side===0?330:870,target=side===0?825:375,actor=S.fighters[side],defender=S.fighters[1-side],at=(x,y=375,rotation=0)=>`translate(${x}px,${y}px) scale(${sign},1) rotate(${rotation}deg)`,defSign=-sign,defX=side===0?870:330;
-actor.classList.add('attacking');later(()=>actor.classList.remove('attacking'),duration);const superHit=e.superHit;
-if(canMove()){animateNode(actor,[{transform:at(start),offset:0},{transform:at(start-sign*22,390,-5),offset:.15},{transform:at(superHit?start+sign*65:target-sign*100,superHit?335:345,8),offset:.45},{transform:at(start),offset:1}],{duration,easing:'cubic-bezier(.3,0,.2,1)'});animateNode(defender,[{transform:`translate(${defX}px,375px) scale(${defSign},1)`,offset:0},{transform:`translate(${defX}px,375px) scale(${defSign},1)`,offset:.4},{transform:`translate(${defX+sign*35}px,363px) scale(${defSign},1) rotate(-8deg)`,filter:'brightness(2)',offset:.55},{transform:`translate(${defX}px,375px) scale(${defSign},1)`,filter:'brightness(1)',offset:1}],{duration,easing:'ease-out'});}
-const beam=svgEl('path',{d:`M${start+sign*60} 210 L${target} 240 L${start+sign*60} 270Z`,fill:side===0?'#ffe486':'#8beaff',class:'energy-beam'},fx);animateNode(beam,[{opacity:0},{opacity:superHit?.85:.4,offset:.45},{opacity:0}],{duration});const impact=svgEl('g',{transform:`translate(${target},240)`},fx),ring=svgEl('circle',{cx:0,cy:0,r:superHit?50:32,fill:'none',stroke:'#fff0b5','stroke-width':6},impact);animateNode(ring,[{transform:'scale(.15)',opacity:1},{transform:'scale(2.5)',opacity:0}],{duration:500/S.speed,delay:duration*.35});for(let j=0;j<12;j++){const angle=j*Math.PI/6,dx=Math.cos(angle)*(superHit?145:95),dy=Math.sin(angle)*(superHit?110:75);const spark=svgEl('path',{d:'M0 -3L14 0L0 3Z',fill:j%2?'#fff7c9':'#ffb23d'},impact);animateNode(spark,[{transform:`rotate(${j*30}deg)`,opacity:0},{transform:`translate(${dx*.25}px,${dy*.25}px) rotate(${j*30}deg)`,opacity:1,offset:.3},{transform:`translate(${dx}px,${dy}px) rotate(${j*30}deg)`,opacity:0}],{duration:500/S.speed,delay:duration*.35});}
-const dmg=E('div','damage-pop side'+(1-side),'-'+fmt(e.damage),S.arena);dmg.style.left=(side===0?'73%':'27%');later(()=>dmg.remove(),850/S.speed);animateNode(S.arena,[{transform:'translateX(0)'},{transform:'translateX(-3px)'},{transform:'translateX(3px)'},{transform:'translateX(0)'}],{duration:220/S.speed,delay:duration*.4});later(()=>fx.remove(),duration+150);
-if(superHit){const cut=S.cut;cut.textContent='';portrait(S.pick[side],cut,'cutin-art');const txt=E('div','',undefined,cut);E('small','','SUPER ATTACK / 1.65×',txt);E('strong','',e.move,txt);cut.classList.remove('hidden','closing');later(()=>{if(cut.isConnected){cut.classList.add('closing');later(()=>cut.classList.add('hidden'),140/S.speed);}},600/S.speed);}}
-function victoryFX(winner){if(winner===null)return;const loser=S.fighters[1-winner],x=winner===0?870:330,sign=winner===0?-1:1;animateNode(loser,[{transform:`translate(${x}px,375px) scale(${sign},1)`,opacity:1},{transform:`translate(${x+sign*30}px,405px) scale(${sign},.8) rotate(-65deg)`,opacity:.25}],{duration:700,fill:'forwards'});S.fighters[winner].classList.add('victorious');}
+(() => {
+  "use strict";
+  const root = document.getElementById("app"),
+    S = {
+      rows: [],
+      motion: true,
+      profiles: [],
+      mode: "Dokkan",
+      typeAdv: true,
+      rarity: "All rarities",
+      variant: "All variants",
+      pick: [null, null],
+      slot: 0,
+      page: "roster",
+      search: "",
+      series: "All series",
+      saga: "All sagas",
+      limit: 48,
+      stage: 0,
+      speed: 1,
+      history: [],
+      timer: null,
+      paused: false,
+      index: 0,
+    };
+  const E = (tag, cls, text, parent) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    if (parent) parent.append(n);
+    return n;
+  };
+  const button = (text, fn, parent, cls = "btn") => {
+    let b = E("button", cls, text, parent);
+    b.type = "button";
+    b.onclick = fn;
+    return b;
+  };
+  const activeAnimations = new Set(),
+    effectTimers = new Set();
+  const canMove = () => S.motion && !reduced.matches;
+  function later(fn, ms) {
+    let id = setTimeout(() => {
+      effectTimers.delete(id);
+      fn();
+    }, ms);
+    effectTimers.add(id);
+    return id;
+  }
+  function animateNode(node, frames, opts) {
+    if (!canMove() || !node || typeof node.animate !== "function") return null;
+    let a = node.animate(frames, opts);
+    activeAnimations.add(a);
+    const done = () => activeAnimations.delete(a);
+    a.onfinish = done;
+    a.oncancel = done;
+    return a;
+  }
+  function clearEffects() {
+    clock = null;
+    scene?.destroy();
+    scene = null;
+    for (const key of [
+      "arena",
+      "fighters",
+      "cut",
+      "grid",
+      "count",
+      "more",
+      "log",
+      "result",
+      "banner",
+      "move",
+      "bars",
+      "hpt",
+      "start",
+      "pause",
+      "skip",
+      "expand",
+      "round",
+    ]) {
+      S[key] = null;
+    }
+    effectTimers.forEach(clearTimeout);
+    effectTimers.clear();
+    activeAnimations.forEach((a) => a.cancel());
+    activeAnimations.clear();
+    document.body.style.overflow = "";
+    S.peek = null;
+    S.expanded = false;
+  }
+  function popClose(node, after) {
+    if (!node || node.classList.contains("closing")) return;
+    node.classList.add("closing");
+    const remove = () => {
+      node.remove();
+      if (after) after();
+    };
+    if (canMove()) later(remove, 180);
+    else remove();
+  }
+  function hidePeek() {
+    if (S.peek) {
+      let old = S.peek;
+      S.peek = null;
+      popClose(old);
+    }
+  }
+  function quickPeek(r, anchor) {
+    hidePeek();
+    const p = E("aside", "peek-card", undefined, root);
+    S.peek = p;
+    p.setAttribute("aria-hidden", "true");
+    portrait(r, p, "peek-art");
+    const t = E("div", "peek-content", undefined, p);
+    E("small", "eyebrow", r.mode + " / QUICK LOOK", t);
+    E("b", "peek-name", r.name, t);
+    E("p", "", r.title, t);
+    if (r.mode === "Saga Power") E("strong", "", fmt(r.power) + " POWER", t);
+    else
+      E(
+        "strong",
+        "",
+        `HP ${fmt(r.hp)} · ATK ${fmt(r.atk)}${r.def === null ? "" : " · DEF " + fmt(r.def)}`,
+        t,
+      );
+    if (r.superAttack) E("p", "peek-super", r.superAttack, t);
+    E("small", "", r.basis, t);
+    const rect = anchor.getBoundingClientRect(),
+      w = Math.min(350, window.innerWidth - 24),
+      h = 220;
+    p.style.width = w + "px";
+    p.style.left =
+      Math.max(12, Math.min(rect.left, window.innerWidth - w - 12)) + "px";
+    p.style.top =
+      Math.max(12, Math.min(rect.top - h - 10, window.innerHeight - h - 12)) +
+      "px";
+  }
+  function attachPeek(card, r, index) {
+    card.style.setProperty("--card-delay", Math.min(index, 11) * 22 + "ms");
+    let pending = null;
+    card.addEventListener("pointerenter", () => {
+      pending = later(() => {
+        if (card.isConnected) quickPeek(r, card);
+      }, 200);
+    });
+    const leave = () => {
+      clearTimeout(pending);
+      effectTimers.delete(pending);
+      hidePeek();
+    };
+    card.addEventListener("pointerleave", leave);
+    card.addEventListener("focus", () => quickPeek(r, card));
+    card.addEventListener("blur", leave);
+    card.addEventListener("pointermove", (e) => {
+      if (!canMove()) return;
+      const b = card.getBoundingClientRect();
+      card.style.setProperty(
+        "--tilt-x",
+        ((e.clientY - b.top) / Math.max(1, b.height) - 0.5) * -5 + "deg",
+      );
+      card.style.setProperty(
+        "--tilt-y",
+        ((e.clientX - b.left) / Math.max(1, b.width) - 0.5) * 7 + "deg",
+      );
+    });
+    card.addEventListener("pointerleave", () => {
+      card.style.setProperty("--tilt-x", "0deg");
+      card.style.setProperty("--tilt-y", "0deg");
+    });
+  }
+  function motionControls(parent) {
+    const b = button(
+      canMove() ? "MOTION ON" : "MOTION OFF",
+      () => {
+        S.motion = !S.motion;
+        applyQuality();
+        if (!S.motion) {
+          activeAnimations.forEach((a) => a.cancel());
+          activeAnimations.clear();
+        }
+        b.textContent = S.motion ? "MOTION ON" : "MOTION OFF";
+        b.setAttribute("aria-pressed", String(S.motion));
+      },
+      parent,
+      "motion-toggle",
+    );
+    b.setAttribute("aria-pressed", String(S.motion));
+    b.title = "Toggle decorative character and interface animations";
+  }
+  // A single playhead drives the impact, HUD and log. Pausing preserves sub-turn time.
+  let scene,
+    clock,
+    frameId,
+    lastFrame,
+    debt = 0;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const lowDevice =
+    navigator.connection?.saveData || navigator.hardwareConcurrency <= 4;
+  let autoLevel = lowDevice ? 0 : 1;
+  S.quality = "Auto";
+  const quality = () =>
+    S.quality === "Auto"
+      ? autoLevel
+      : ["Performance", "Balanced", "Cinematic"].indexOf(S.quality);
 
-const fmt=n=>n>=1e15?(n/1e15).toFixed(2)+' Q':n>=1e12?(n/1e12).toFixed(2)+' T':n>=1e9?(n/1e9).toFixed(2)+' B':n>=1e6?(n/1e6).toFixed(2)+' M':n>=1e3?(n/1e3).toFixed(1)+' K':n.toLocaleString();
-const modes=['Dokkan','Pettan','Saga Power'];
-const pool=()=>S.rows.filter(r=>r.mode===S.mode);
-const metric=r=>r.mode==='Saga Power'?r.power:r.atk;
-const statLabel=()=>S.mode==='Saga Power'?'POWER LEVEL':'ATTACK';
-const stages=[{name:'Rocky Wasteland',sub:'A classic showdown beneath a burning sky',sky:'#9c4d25',ground:'#ae6633'},{name:'Planet Namek',sub:'Emerald skies. A battle beyond Earth.',sky:'#246b69',ground:'#68883f'},{name:'World Tournament',sub:'Step into the ring. Make your power count.',sky:'#287aac',ground:'#cbb783'},{name:'City Ruins',sub:'One final clash among the fallen towers',sky:'#273f4d',ground:'#535d62'}];
-const family=n=>/gogeta/i.test(n)?'gogeta':/vegito|vegetto/i.test(n)?'vegito':/goku/i.test(n)?'goku':/vegeta/i.test(n)?'vegeta':/gohan/i.test(n)?'gohan':/trunks/i.test(n)?'trunks':/piccolo/i.test(n)?'piccolo':/freeza|frieza|cooler/i.test(n)?'frieza':/cell/i.test(n)?'cell':/buu|boo/i.test(n)?'buu':/krillin/i.test(n)?'krillin':/18/.test(n)?'18':/17/.test(n)?'17':/roshi/i.test(n)?'roshi':'other';
-const portraits={goku:[334,629],vegeta:[1447,638],gohan:[602,723],trunks:[712,718],piccolo:[657,807],frieza:[1021,642],cell:[953,723],buu:[1135,641],krillin:[655,637],'18':[1068,725],'17':[286,725],roshi:[118,630],gogeta:[229,633],vegito:[493,721],other:[334,629]};
-function normalize(n){return String(n).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();}
-const aliases={freezer:'frieza',freeza:'frieza',celula:'cell',bills:'beerus',vegetto:'vegito','tenshinhan':'tien','majin buu':'buu'};
-function canon(n){let v=normalize(n);return aliases[v]||v;}
-function profileFor(r){const name=canon(r.name);let exact=S.profiles.find(p=>canon(p.name)===name);if(exact)return exact;let hits=S.profiles.filter(p=>(' '+name+' ').includes(' '+canon(p.name)+' '));hits=hits.filter(p=>!hits.some(q=>q!==p&&canon(q.name).includes(canon(p.name))));return hits.length===1?hits[0]:null;}
-function portrait(r,parent,cls='portrait'){const prof=profileFor(typeof r==='string'?{name:r}:r);if(prof&&prof.asset){const img=E('img',cls,undefined,parent);img.src=prof.asset;img.alt=prof.name+' base-character artwork';img.loading='lazy';img.onerror=()=>{img.style.display='none';E('span','art-fallback','?',parent);};return img;}const a=E('div',cls+' silhouette',undefined,parent);a.textContent='?';a.setAttribute('aria-label','Artwork unavailable for this character');return a;}
-function showProfile(r){hidePeek();const previous=document.activeElement,p=profileFor(r),overlay=E('div','profile-modal',undefined,root),box=E('section','profile-box',undefined,overlay);const close=()=>popClose(overlay,()=>{if(previous?.isConnected)previous.focus();});box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label',r.name+' character details');button('CLOSE ×',close,box,'btn outline close-profile').focus();overlay.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();close();}if(e.key==='Tab'){const items=[...box.querySelectorAll('button,[tabindex]')];if(items.length===1){e.preventDefault();items[0].focus();}}});portrait(r,box,'profile-art');E('div','eyebrow',r.mode+' / CARD DETAILS',box);E('h2','',r.name,box);E('p','',r.title,box);E('p','',r.basis,box);if(r.mode!=='Profile'){E('h3','','COMBAT STATS',box);E('p','',r.mode==='Saga Power'?'Power level: '+r.power.toLocaleString():`HP ${r.hp.toLocaleString()} · Attack ${r.atk.toLocaleString()} · Defense ${r.def===null?'not supplied':r.def.toLocaleString()} · Type ${r.element||'—'}`,box);}
-if(r.superAttack){E('h3','','SUPER ATTACK',box);E('p','',r.superAttack,box);}if(r.passive){E('h3','','PASSIVE / REFERENCE ONLY',box);E('p','',r.passive,box);}if(r.transforms){E('h3','','TRANSFORMATION / REFERENCE ONLY',box);E('p','',r.transforms,box);}if(r.categories){E('h3','','CATEGORIES',box);E('p','',r.categories,box);}if(p){E('h3','','CHARACTER PROFILE / '+p.name,box);E('p','',p.race+' · '+p.affiliation,box);E('p','',`Profile Ki: ${p.ki} · Max Ki: ${p.maxKi} (original text; not used in combat)`,box);E('small','','BACKGROUND / ORIGINAL SPANISH TEXT',box);E('p','bio',p.description,box);E('small','','Artwork depicts the base character, not necessarily the selected card form.',box);}else E('p','','No unambiguous character profile matched this card.',box);overlay.onclick=e=>{if(e.target===overlay)close();};}
-function changeMode(mode){stop();S.mode=mode;S.series='All series';S.saga='All sagas';S.search='';S.rarity='All rarities';S.variant='All variants';S.limit=48;S.hp=null;S.pick=defaults();S.page='roster';render();}
-function defaults(){const rs=pool();let a=rs.find(r=>/^(super saiyan )?goku$/i.test(r.name))||rs[0],b=rs.find(r=>/^(super saiyan )?vegeta$/i.test(r.name))||rs.find(r=>r.id!==a.id);return [a,b];}
-function stop(){clearTimeout(S.timer);S.timer=null;}
-function error(err){stop();root.textContent='';E('h1','','Arena could not load',root);E('p','error',err.message||String(err),root);button('Retry',()=>location.reload(),root);}
-window.addEventListener('error',e=>error(e.error||e.message));window.addEventListener('unhandledrejection',e=>error(e.reason||'Unknown error'));
-function shenronBanner(header){const banner=E('div','shenron-banner',undefined,header);banner.setAttribute('role','img');banner.setAttribute('aria-label','Shenron, the emerald wish dragon, with blinking red eyes');const svg=svgEl('svg',{viewBox:'0 0 2172 724',class:'shenron-art','aria-hidden':'true'},banner);svgEl('image',{href:'assets/shenron-banner.png',width:2172,height:724},svg);const eyes=[{cx:1009,cy:350,rotation:32,lid:'M974 316 Q1017 333 1049 375 Q1006 389 976 359Z'},{cx:1168,cy:350,rotation:-32,lid:'M1202 316 Q1157 333 1130 375 Q1177 389 1200 359Z'}];eyes.forEach((eye,i)=>{const g=svgEl('g',{class:'shenron-eye eye'+i},svg);svgEl('ellipse',{cx:eye.cx,cy:eye.cy,rx:30,ry:17,transform:`rotate(${eye.rotation},${eye.cx},${eye.cy})`,class:'shenron-eye-glow',fill:'#ff1028'},g);svgEl('path',{d:eye.lid,fill:'#214f13',stroke:'#0c270a','stroke-width':3,class:'shenron-eye-lid'},g);});}
+  function applyQuality() {
+    root.dataset.quality = ["performance", "balanced", "cinematic"][quality()];
+    root.classList.toggle("motion-off", !canMove());
+    const toggle = root.querySelector(".motion-toggle");
+    if (toggle) {
+      toggle.disabled = reduced.matches;
+      toggle.textContent = canMove() ? "MOTION ON" : "MOTION OFF";
+      toggle.setAttribute("aria-pressed", String(canMove()));
+      toggle.title = reduced.matches
+        ? "Reduced motion enabled in system settings"
+        : "Toggle animations";
+    }
+    if (!canMove()) {
+      scene?.reset();
+      S.cut?.classList.add("hidden");
+    }
+  }
+  reduced.addEventListener("change", applyQuality);
+  function stop() {
+    cancelAnimationFrame(frameId);
+    lastFrame = null;
+  }
+  function schedule() {
+    stop();
+    if (clock && !S.paused && !document.hidden)
+      frameId = requestAnimationFrame(tick);
+  }
+  document.addEventListener("visibilitychange", schedule);
 
-function shell(){root.textContent='';root.className='arena-app glass-edition'+(S.motion?'':' motion-off');root.dataset.page=S.page;let ambience=E('div','ambient-field',undefined,root);ambience.setAttribute('aria-hidden','true');for(let i=0;i<3;i++)E('span','orb orb'+i,undefined,ambience);const header=E('header','',undefined,root);shenronBanner(header);const brand=E('div','brand',undefined,header);E('span','ball','★',brand);const title=E('div','',undefined,brand);E('h1','','Dragon ball Z',title);E('small','','BATTLE ARENA / GLASS EDITION',title);let nav=E('nav','',undefined,header);[['roster','01  FIGHTERS'],['stages','02  STAGE'],['battle','03  BATTLE'],['intel','04  SCOUTER']].forEach(([id,label])=>button(label,()=>go(id),nav,'nav '+(S.page===id?'active':'')));E('span','live',S.rows.length?'● '+S.rows.length.toLocaleString()+' BATTLE RECORDS':'CONNECTING…',header);S.main=E('main','',undefined,root);if(S.rows.length){const bar=E('div','mode-bar',undefined,S.main);E('span','eyebrow','BATTLE SYSTEM',bar);modes.forEach(m=>button(m,()=>changeMode(m),bar,'mode-tab '+(S.mode===m?'selected':'')));E('small','',S.mode==='Dokkan'?'HP + ATTACK + DEFENSE':S.mode==='Pettan'?'HP + ATTACK':'ORIGINAL SAGA POWER LEVELS',bar);}motionControls(header);let foot=E('footer','',undefined,root);E('span','','SOURCES / Dokkan · Pettan · Saga power · Character profiles / Bundled data snapshot',foot);E('span','',S.loaded?'Loaded '+S.loaded+' · Fan-made power simulation':'Loading battle data…',foot);}
-function go(page){if(page==='battle'&&!S.pick.every(Boolean)){S.page='roster';render();toast('Choose a fighter for both sides first.');return;}if(S.page==='battle')stop();S.page=page;render();}
-function toast(t){const n=E('div','toast',t,root);setTimeout(()=>n.remove(),3000);}
-function render(){stop();clearEffects();shell();if(!S.rows.length){E('h2','loading','POWERING UP THE SCOUTER…',S.main);return;}({roster,stages:stageScreen,battle:battleScreen,intel})[S.page]();}
-function panelFighter(r,i,parent){const c=E('section','fighter-panel side'+i,undefined,parent);button(i===0?'P1 / RED CORNER':'P2 / BLUE CORNER',()=>{S.slot=i;render();},c,'corner '+(S.slot===i?'chosen':''));if(!r){E('h2','','SELECT A FIGHTER',c);return;}portrait(r,c,'hero-portrait');const content=E('div','fighter-info',undefined,c);E('div','tag',r.mode==='Saga Power'?r.series.toUpperCase():r.rarity+' / '+r.element,content);E('h2','fighter-name',r.name,content);E('p','saga-label',r.title,content);if(r.mode==='Saga Power'){E('small','','POWER LEVEL',content);E('strong','power',fmt(r.power),content);}else{let stats=E('div','fighter-stats',undefined,content);[['HP',r.hp],['ATK',r.atk],['DEF',r.def]].forEach(([k,v])=>{let st=E('div','',undefined,stats);E('small','',k,st);E('strong','',v===null?'—':fmt(v),st);});}E('div','exact',r.basis,content);button('PROFILE + SKILLS',()=>showProfile(r),content,'profile-link');}
-function roster(){let hero=E('section','selection-hero',undefined,S.main);panelFighter(S.pick[0],0,hero);let vs=E('div','versus',undefined,hero);E('div','eyebrow','BUILD YOUR MATCHUP',vs);E('strong','','VS',vs);E('p','','Real stats. Signature moves. One winner.',vs);button('SELECT STAGE  →',()=>go('stages'),vs,'btn primary');panelFighter(S.pick[1],1,hero);
-let strip=E('div','section-heading',undefined,S.main);E('h2','','SELECT CHARACTER',strip);E('span','',`Assigning to ${S.slot===0?'P1 / Red':'P2 / Blue'} · Click a corner to switch`,strip);
-const filters=E('div','filters',undefined,S.main);let search=E('input','search',undefined,filters);search.placeholder='Search character, title, category or move…';search.value=S.search;search.setAttribute('aria-label','Search characters');search.oninput=()=>{S.search=search.value;S.limit=48;drawCards();};
-if(S.mode==='Saga Power'){select(filters,['All series',...new Set(pool().map(x=>x.series))],S.series,v=>{S.series=v;S.saga='All sagas';S.limit=48;render();});select(filters,['All sagas',...new Set(pool().filter(x=>S.series==='All series'||x.series===S.series).map(x=>x.title))],S.saga,v=>{S.saga=v;S.limit=48;drawCards();});}else{select(filters,['All rarities',...new Set(pool().map(x=>x.rarity))],S.rarity,v=>{S.rarity=v;S.limit=48;drawCards();});if(S.mode==='Dokkan')select(filters,['All variants','Base only','EZA only'],S.variant,v=>{S.variant=v;S.limit=48;drawCards();});}
-button('RANDOM MATCH',()=>{S.hp=null;let rs=pool(),i=Math.floor(Math.random()*rs.length),j=(i+1+Math.floor(Math.random()*(rs.length-1)))%rs.length;S.pick=[rs[i],rs[j]];render();},filters,'btn outline');S.count=E('div','count','',S.main);S.grid=E('div','roster-grid',undefined,S.main);S.more=E('div','more',undefined,S.main);drawCards();}
-function drawCards(){let rows=pool().filter(r=>(S.series==='All series'||r.series===S.series)&&(S.saga==='All sagas'||r.title===S.saga)&&(S.rarity==='All rarities'||r.rarity===S.rarity)&&(S.variant==='All variants'||(S.variant==='EZA only'?r.basis.startsWith('EZA'):r.basis.startsWith('Base')))&&(r.name+' '+r.title+' '+r.categories+' '+r.superAttack).toLowerCase().includes(S.search.toLowerCase()));S.grid.textContent='';S.more.textContent='';S.count.textContent=rows.length.toLocaleString()+' selectable records · '+(S.mode==='Dokkan'?'Base and EZA are separate variants; last listed stat slot used.':S.mode==='Pettan'?'Pettan supplies no defense stat; only HP and Attack affect combat.':'Same character in different sagas has separate power values.');hidePeek();rows.slice(0,S.limit).forEach((r,cardIndex)=>{let picked=S.pick.findIndex(x=>x&&x.id===r.id),b=button('',()=>{S.hp=null;S.pick[S.slot]=r;S.slot=1-S.slot;render();},S.grid,'fighter-card '+(picked>=0?'picked p'+picked:''));portrait(r,b);const t=E('div','card-text',undefined,b);E('b','',r.name,t);E('small','',r.title,t);E('strong','',(r.mode==='Saga Power'?'PL ':'ATK ')+fmt(metric(r)),t);if(r.mode!=='Saga Power')E('small','type-label '+r.element,r.element+' / '+(r.basis.startsWith('EZA')?'EZA':r.rarity),t);if(picked>=0)E('span','pick-badge','P'+(picked+1),b);b.setAttribute('aria-label',r.name+' / '+r.title+' / '+r.basis);attachPeek(b,r,cardIndex);});if(!rows.length)E('p','','No fighters match. Try another search or filter.',S.grid);if(rows.length>S.limit)button('LOAD 48 MORE  ↓',()=>{S.limit+=48;drawCards();},S.more,'btn outline');}
-function select(parent,opts,value,fn){let s=E('select','',undefined,parent);opts.forEach(o=>{let n=E('option','',o,s);n.value=o;});s.value=value;s.onchange=()=>fn(s.value);return s;}
-function stageScreen(){E('div','eyebrow','SET THE SCENE',S.main);E('h2','screen-title','SELECT STAGE',S.main);E('p','muted','Stages change the scenery. Your selected battle system decides the fight.',S.main);let preview=E('div','stage-preview',undefined,S.main);world(preview,S.stage);let label=E('div','stage-caption',undefined,preview);E('h2','',stages[S.stage].name,label);E('p','',stages[S.stage].sub,label);let grid=E('div','stage-grid',undefined,S.main);stages.forEach((s,i)=>{let b=button('',()=>{S.stage=i;render();},grid,'stage-card '+(i===S.stage?'selected':''));let mini=E('div','stage-mini',undefined,b);world(mini,i);E('b','',s.name,b);E('small','',i===S.stage?'✓ SELECTED':'SELECT ARENA',b);});let actions=E('div','actions',undefined,S.main);button('← FIGHTERS',()=>go('roster'),actions,'btn outline');button('ENTER BATTLE  →',()=>go('battle'),actions,'btn primary');}
-function svgEl(tag,attrs,parent){let n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(let k in attrs)n.setAttribute(k,attrs[k]);if(parent)parent.append(n);return n;}
-function world(parent,idx){let s=stages[idx],svg=svgEl('svg',{viewBox:'0 0 1200 500',preserveAspectRatio:'xMidYMid slice',class:'world'},parent);svgEl('rect',{width:1200,height:500,fill:s.sky},svg);svgEl('circle',{cx:980,cy:98,r:56,fill:idx===1?'#c5edb7':'#ffcc68',opacity:.85},svg);for(let i=0;i<11;i++){let x=i*128-20;svgEl('path',{d:`M${x-90} 380 L${x+20} ${130+(i*37)%150} L${x+70} ${150+(i*13)%80} L${x+155} 380Z`,fill:i%2?'#162e36':'#253d3b',opacity:idx===2?.3:.6},svg);}svgEl('path',{d:'M0 360 Q300 330 600 367 T1200 345 V500 H0Z',fill:s.ground},svg);for(let i=0;i<22;i++)svgEl('path',{d:`M${i*70-200} 500L${600+(i-11)*18} 360`,stroke:'#ffe9ad','stroke-width':1,opacity:.13},svg);if(idx===2){svgEl('rect',{x:200,y:365,width:800,height:115,fill:'#cfba90',stroke:'#6e5b3a','stroke-width':8},svg);for(let i=0;i<9;i++)svgEl('path',{d:`M${200+i*100} 365v115`,stroke:'#958363'},svg);}if(idx===3)for(let i=0;i<7;i++){let x=30+i*190,h=160+(i*73)%140;svgEl('path',{d:`M${x} 360v-${h}l50 20 32 -12 20 ${h-8}Z`,fill:'#1a3036',stroke:'#597174','stroke-width':3},svg);}if(idx===1)for(let i=0;i<5;i++){let x=90+i*248;svgEl('path',{d:`M${x} 380v-90`,stroke:'#414c4f','stroke-width':8},svg);svgEl('ellipse',{cx:x,cy:285,rx:48,ry:27,fill:'#489f89'},svg);}return svg;}
-function fighter(parent,r,side){let prof=profileFor(r);if(prof&&prof.asset){let g=svgEl('g',{class:'combatant fighter'+side,transform:`translate(${side===0?330:870},375) scale(${side===0?1:-1},1)`},parent);svgEl('ellipse',{cx:0,cy:15,rx:85,ry:17,fill:'#000',opacity:.35},g);svgEl('ellipse',{class:'aura',cx:0,cy:-110,rx:93,ry:160,fill:side===0?'#ffb019':'#37dfff',opacity:.2},g);svgEl('image',{href:prof.asset,x:-115,y:-280,width:230,height:300,preserveAspectRatio:'xMidYMax meet'},g);return g;}let f=family(r.name),color={goku:'#ef6b22',vegeta:'#234ac7',gohan:'#7536aa',trunks:'#526eae',piccolo:'#7544b2',frieza:'#f3f0ff',cell:'#69b044',buu:'#df6b98',gogeta:'#e9aa25',vegito:'#2445bb'}[f]||'#c75929',skin=f==='piccolo'?'#71ab51':f==='frieza'?'#dac4ee':f==='cell'?'#78b54b':f==='buu'?'#ec9bb9':'#efba8d',hair=/ssj|super saiyan/i.test(r.name)?'#ffd74b':'#151c28';let g=svgEl('g',{class:'combatant fighter'+side,transform:`translate(${side===0?330:870},375) scale(${side===0?1:-1},1)`},parent);svgEl('ellipse',{cx:0,cy:12,rx:88,ry:15,fill:'#000',opacity:.3},g);svgEl('ellipse',{class:'aura',cx:0,cy:-95,rx:85,ry:150,fill:side===0?'#ffb019':'#37dfff',opacity:.14},g);let body=svgEl('g',{class:'body'},g);svgEl('path',{d:'M-25 -83 L-51 -16 L-48 4 L-12 4 L3 -53 L27 0 L62 0 L55 -24 L28 -87Z',fill:color,stroke:'#172131','stroke-width':5},body);svgEl('path',{d:'M-50 -17L-53 7 -12 7 -12 -12 M28 -16L28 6 66 6 59 -17',fill:'#1b2e50',stroke:'#172131','stroke-width':5},body);svgEl('path',{d:'M-27 -162 Q0 -181 30 -156 L35 -84 Q0 -72 -35 -87Z',fill:color,stroke:'#172131','stroke-width':5},body);svgEl('path',{d:'M-28 -154 L-53 -127 -30 -104 -17 -123 M26 -151 L54 -125 77 -146 88 -128 56 -101 14 -120',fill:skin,stroke:'#172131','stroke-width':6,'stroke-linejoin':'round'},body);svgEl('path',{d:'M-22 -162 L0 -125 22 -164 -2 -172Z',fill:'#152f63'},body);svgEl('path',{d:'M-33 -87 H35',stroke:'#143b68','stroke-width':15},body);svgEl('path',{d:'M-14 -170v-21h29v22',fill:skin,stroke:'#172131','stroke-width':3},body);svgEl('path',{d:'M-28 -213 Q-30 -247 0 -249 Q32 -246 29 -212 L15 -183 -8 -181Z',fill:skin,stroke:'#172131','stroke-width':4},body);if(!['frieza','buu','krillin','roshi','piccolo','cell'].includes(f))svgEl('path',{d:'M-28 -218L-49 -251 -21 -240 -31 -278 -5 -257 5 -290 19 -253 46 -270 32 -237 48 -234 22 -216 10 -238 -4 -216 -15 -232Z',fill:hair,stroke:'#152132','stroke-width':4},body);else if(f==='piccolo'||f==='cell')svgEl('path',{d:'M-27 -222L-33 -269 -6 -244 30 -270 28 -220Z',fill:skin,stroke:'#172131','stroke-width':4},body);else if(f==='frieza')svgEl('ellipse',{cx:0,cy:-234,rx:19,ry:15,fill:'#8545b4'},body);svgEl('path',{d:'M-20 -215L-5 -211 M8 -211L24 -218',stroke:'#152132','stroke-width':5},body);svgEl('path',{d:'M-9 -195L9 -197',stroke:'#8d5147','stroke-width':3},body);return g;}
-function battleScreen(){let [a,b]=S.pick;S.match=BattleEngine.plan(a,b,{typeAdv:S.typeAdv});S.finished=false;S.index=0;S.paused=false;S.hp=[[0,...S.match.maxHp]];const top=E('div','battle-heading',undefined,S.main);E('div','',stages[S.stage].name.toUpperCase()+' / '+S.mode.toUpperCase()+' MATCH',top);E('span','',S.mode==='Saga Power'?'POWER LEVEL RULES':'HP / ATK'+(S.mode==='Dokkan'?' / DEF':'')+' RULES',top);let arena=E('section','battlefield',undefined,S.main),svg=world(arena,S.stage);S.arena=arena;S.svg=svg;S.fighters=S.pick.map((r,i)=>{const g=fighter(svg,r,i);rigFighter(g,i);return g;});E('div','arena-vignette',undefined,arena);E('div','arena-scrim',undefined,root);let hud=E('div','hud',undefined,arena);S.bars=[];S.hpt=[];S.pick.forEach((r,i)=>{let h=E('div','health side'+i,undefined,hud);E('b','',r.name,h);let bar=E('div','health-track',undefined,h);S.bars.push(E('div','health-fill','',bar));S.hpt.push(E('small','',S.match.maxHp[i].toLocaleString()+' / '+S.match.maxHp[i].toLocaleString()+' HP',h));E('span','',r.mode==='Saga Power'?fmt(r.power)+' POWER':r.element+' / ATK '+fmt(r.atk)+' / DEF '+(r.def===null?'N/A':fmt(r.def)),h);});S.banner=E('div','battle-banner','READY?',arena);S.move=E('div','move-caption','',arena);S.cut=E('div','super-cutin hidden',undefined,arena);S.result=E('div','result hidden',undefined,arena);let controls=E('div','battle-controls',undefined,S.main);S.start=button('▶ START FIGHT',()=>startBattle(),controls,'btn primary');S.pause=button('Ⅱ PAUSE',()=>{if(!S.index||S.finished)return;S.paused=!S.paused;S.pause.textContent=S.paused?'▶ RESUME':'Ⅱ PAUSE';pauseVisuals(S.paused);if(S.paused)stop();else schedule();},controls,'btn outline');S.skip=button('SKIP TO RESULT',()=>{stop();S.log.textContent='';while(S.index<S.match.events.length)step(false);finish();},controls,'btn outline');select(controls,['1× speed','2× speed','4× speed'],S.speed+'× speed',v=>S.speed=parseInt(v));if(S.mode!=='Saga Power'){let label=E('label','type-toggle',undefined,controls),check=E('input','',undefined,label);check.type='checkbox';check.checked=S.typeAdv;check.disabled=false;label.append(document.createTextNode('Type advantage'));check.onchange=()=>{S.typeAdv=check.checked;stop();render();};}S.expand=button('↗ EXPAND ARENA',toggleArena,controls,'btn outline');S.expand.setAttribute('aria-pressed','false');button('← CHANGE FIGHTERS',()=>go('roster'),controls,'btn outline');let below=E('div','battle-below',undefined,S.main),log=E('section','log-panel',undefined,below);E('h3','','LIVE COMBAT LOG',log);S.log=E('div','combat-log','Select Start Fight to run the simulation.',log);let rules=E('section','rules',undefined,below);E('h3','','SIMULATION RULES / '+S.mode.toUpperCase(),rules);if(S.mode==='Saga Power'){E('p','','Both fighters start at 100 HP. Higher power attacks first. Damage = 8 + 22 × attacker power ÷ combined power. Attacks alternate; equal power produces a draw.',rules);}else{E('p','','Start HP comes from the selected record. Higher Attack takes the first turn; Attack ties use P1 initiative. Normal damage = max(1, round((0.32 × Attack − 0.10 × opponent Defense) × super multiplier × type multiplier)).',rules);E('p','',S.mode==='Pettan'?'Pettan has no Defense field: no defense reduction applies. Every third attack is a simulated super (1.65×).':'Every third attack uses the card’s super-attack name with a custom 1.65× damage multiplier. Base/EZA variants use the last listed numeric stat slot, without assuming what the slots mean.',rules);E('p','','Optional type rule: AGL > STR > PHY > INT > TEQ > AGL. Advantage 1.2×, disadvantage 0.8×, otherwise 1×. Identical combat stats clash simultaneously and draw; matches end at knockout or 80 attacks.',rules);}E('small','','Custom deterministic rules, not the official games’ combat engine. Passive, leader, link and transformation text is reference-only. Base-character artwork may differ from the chosen form. Stage is cosmetic.',rules);}
-function startBattle(){if(S.index||S.finished){battleScreenReset();return;}S.start.disabled=true;S.arena.classList.add('fight-running');S.banner.textContent='FIGHT!';S.log.textContent='';schedule();}
-function battleScreenReset(){stop();render();startBattle();}
-function schedule(){S.timer=setTimeout(()=>{step(true);if(S.index>=S.match.events.length)finish();else if(!S.paused)schedule();},1000/S.speed);}
-function step(animate){const e=S.match.events[S.index++];if(!e)return;S.hp.push([e.turn,...e.hp]);e.hp.forEach((v,i)=>{S.bars[i].style.width=100*v/S.match.maxHp[i]+'%';S.hpt[i].textContent=v.toLocaleString('en-US',{maximumFractionDigits:1})+' / '+S.match.maxHp[i].toLocaleString()+' HP';});const name=e.attacker===2?'Both fighters':S.pick[e.attacker].name;S.banner.textContent='';S.move.textContent=e.move.toUpperCase()+' / '+fmt(e.damage)+' DAMAGE'+(e.mult!==1?' / TYPE '+e.mult+'×':'');E('p',e.superHit?'super-log':'',`${String(e.turn).padStart(2,'0')}  ${name} · ${e.move} · −${e.damage.toLocaleString()} HP${e.mult!==1?' · type '+e.mult+'×':''}`,S.log);S.log.scrollTop=S.log.scrollHeight;if(animate)combatFX(e);}
-function finish(){if(S.finished)return;S.finished=true;stop();S.paused=false;S.arena.classList.remove('is-paused','fight-running');activeAnimations.forEach(a=>{if(a.playState==='paused')a.play();});let winner=S.match.winner;S.banner.textContent=winner===null?'DRAW':'K.O.!';S.result.textContent='';S.result.classList.remove('hidden');portrait(winner===null?S.pick[0]:S.pick[winner],S.result,'result-art');victoryFX(winner);S.cut.classList.add('hidden');E('small','',winner===null?'DRAW / '+S.match.reason.toUpperCase():'WINNER / '+(winner===0?'RED CORNER':'BLUE CORNER'),S.result);E('h2','',winner===null?'MATCH DRAWN':S.pick[winner].name,S.result);E('p','',winner===null?S.match.reason+' · '+S.index+' attacks':S.mode+' · '+S.index+' attacks · '+fmt(S.match.events.at(-1).hp[winner])+' HP remaining',S.result);button('REMATCH',()=>battleScreenReset(),S.result,'btn primary');button('VIEW MATCH ANALYSIS  →',()=>go('intel'),S.result,'btn outline');S.start.disabled=false;S.start.textContent='↻ REMATCH';S.skip.disabled=true;S.history.unshift({mode:S.mode,a:S.pick[0].name,b:S.pick[1].name,winner:winner===null?'Draw':S.pick[winner].name,turns:S.index});S.history=S.history.slice(0,20);}
-function intel(){E('div','eyebrow','LOOK BEYOND THE KNOCKOUT',S.main);E('h2','screen-title','SCOUTER INTELLIGENCE',S.main);let cards=E('div','intel-metrics',undefined,S.main);[['DOKKAN VARIANTS',S.rows.filter(r=>r.mode==='Dokkan').length],['PETTAN CARDS',S.rows.filter(r=>r.mode==='Pettan').length],['SAGA RECORDS',S.rows.filter(r=>r.mode==='Saga Power').length],['CHARACTER PROFILES',S.profiles.length]].forEach(([k,v])=>{let c=E('div','metric',undefined,cards);E('small','',k,c);E('strong','',v.toLocaleString(),c);});if(S.pick.every(Boolean)){let p=E('section','chart-panel',undefined,S.main);E('h3','',S.mode==='Saga Power'?'MATCHUP POWER / LOGARITHMIC SCALE':'MATCHUP STATS / '+S.mode.toUpperCase(),p);E('p','muted',S.mode==='Saga Power'?'Each axis step is a tenfold increase; labels show original power levels.':'Bars compare the selected records on the same scale within each stat. P1 orange / P2 cyan.',p);if(S.mode==='Saga Power'){let svg=d3.select(p).append('svg').attr('viewBox','0 0 1000 160').attr('class','power-chart'),max=Math.max(1,...S.pick.map(x=>Math.log10(1+x.power))),x=d3.scaleLinear().domain([0,max]).range([240,850]);S.pick.forEach((r,i)=>{svg.append('text').attr('x',0).attr('y',40+i*55).attr('fill','#fff').text(r.name.length>28?r.name.slice(0,28)+'…':r.name);svg.append('rect').attr('x',240).attr('y',20+i*55).attr('height',30).attr('width',x(Math.log10(1+r.power))-240).attr('fill',i===0?'#ff9842':'#46c9ef');svg.append('text').attr('x',x(Math.log10(1+r.power))+12).attr('y',40+i*55).attr('fill','#ffe5a0').text(fmt(r.power));});svg.append('g').attr('transform','translate(0,130)').call(d3.axisBottom(x).ticks(6).tickFormat(d=>'10^'+d.toFixed(0))).attr('color','#afb2bd');}else{let grid=E('div','stat-charts',undefined,p);[['START HP','hp'],['ATTACK','atk'],...(S.mode==='Dokkan'?[['DEFENSE','def']]:[])].forEach(([label,key])=>{let tile=E('div','stat-chart',undefined,grid);E('h3','',label,tile);let svg=d3.select(tile).append('svg').attr('viewBox','0 0 320 150').attr('class','power-chart'),max=d3.max(S.pick,d=>d[key]),x=d3.scaleLinear().domain([0,max]).nice().range([32,260]);S.pick.forEach((r,i)=>{svg.append('rect').attr('x',32).attr('y',20+i*42).attr('width',x(r[key])-32).attr('height',25).attr('fill',i===0?'#ff9842':'#46c9ef');svg.append('text').attr('x',x(r[key])+5).attr('y',38+i*42).attr('fill','#fff').attr('font-size',11).text(fmt(r[key]));svg.append('text').attr('x',0).attr('y',38+i*42).attr('fill','#aaa').attr('font-size',10).text('P'+(i+1));});svg.append('g').attr('transform','translate(0,115)').call(d3.axisBottom(x).ticks(4).tickFormat(d3.format('~s'))).attr('color','#96918a');});let detail=E('div','matchup-details',undefined,p);S.pick.forEach((r,i)=>{E('p','',`P${i+1}: ${r.name} / ${r.title} / ${r.basis}`,detail);});}
-if(S.hp&&S.hp.length>1){let hp=E('section','chart-panel',undefined,S.main);E('h3','','HEALTH THROUGH THE LAST FIGHT',hp);let c=d3.select(hp).append('svg').attr('viewBox','0 0 1000 240'),xs=d3.scaleLinear().domain([0,S.hp.at(-1)[0]]).range([50,950]),ys=d3.scaleLinear().domain([0,100]).range([190,20]);c.append('g').attr('transform','translate(50,0)').call(d3.axisLeft(ys).ticks(5)).attr('color','#aaa');c.append('g').attr('transform','translate(0,190)').call(d3.axisBottom(xs).ticks(10)).attr('color','#aaa');[0,1].forEach(i=>c.append('path').datum(S.hp).attr('fill','none').attr('stroke',i===0?'#ff9842':'#46c9ef').attr('stroke-width',3).attr('d',d3.line().x(d=>xs(d[0])).y(d=>ys(100*d[i+1]/S.match.maxHp[i]))));E('small','','P1 orange · P2 cyan · Horizontal: attack number · Vertical: percentage of own starting HP',hp);}}
-let rank=E('section','chart-panel',undefined,S.main);E('h3','',S.mode==='Saga Power'?'HIGHEST POWER RECORDS':'HIGHEST ATTACK / '+S.mode.toUpperCase(),rank);[...pool()].sort((a,b)=>metric(b)-metric(a)).slice(0,8).forEach((r,i)=>{let row=E('div','rank-row',undefined,rank);E('b','',String(i+1).padStart(2,'0'),row);E('span','',r.name+' / '+r.title+' / '+r.basis,row);E('strong','',fmt(metric(r)),row);});if(S.history.length){let history=E('section','chart-panel',undefined,S.main);E('h3','','SESSION MATCH HISTORY',history);S.history.forEach(m=>E('p','',m.mode+' / '+m.a+' vs '+m.b+' → '+m.winner+' · '+m.turns+' attacks',history));}
-let archive=E('section','chart-panel',undefined,S.main);E('h3','','CHARACTER ARCHIVE / BASE-CHARACTER ARTWORK',archive);let gallery=E('div','archive-grid',undefined,archive);S.profiles.forEach(p=>{let b=button('',()=>showProfile({name:p.name,mode:'Profile',title:p.race,basis:'Character metadata only'}),gallery,'archive-card');portrait(p.name,b,'archive-art');E('b','',p.name,b);E('small','',p.race,b);});let note=E('section','rules provenance',undefined,S.main);E('h3','','DATA & SIMULATION NOTES',note);E('p','','Sources: your uploaded dokkan_cards.csv, pettan_cards.csv, Dragon_Ball_Data_Set(1).csv and dragon_ball_z_characters.csv. The second saga CSV is byte-identical to the first and is not duplicated. Each battle system uses only its own source stats. Character profiles enrich artwork and background only; their Ki/maxKi strings are preserved and never mixed with card or saga values.',note);E('p','','Dokkan stats are arrays without supplied slot definitions. Each Base or EZA variant uses the final aligned HP/Attack/Defense slot and displays the slot number. Missing, nonnumeric and infinite combat stats are excluded. Passive, leader, link and transformation text is not interpreted as a numeric effect. No game-stat normalization or cross-source strength comparison is implied.',note);E('p','','Type cycle and damage coefficients are custom simulation rules. Artwork is downloaded from the image URLs supplied in the character CSV and bundled locally. Base-character art is matched only when an exact name or unambiguous name alias is available; composite cards may show a silhouette. Profile descriptions retain the supplied Spanish text. Dataset values are not verified canon.',note);}
-async function boot(){render();const payload=window.DRAGONBALL_DATA;if(!payload||!Array.isArray(payload.records)||!Array.isArray(payload.profiles))throw Error('Battle data could not load. Upload src/data.js with the other site files.');const [rows,profiles]=[payload.records,payload.profiles];const asText=v=>v==null?'':String(v);const textList=v=>{try{const a=JSON.parse(v);return Array.isArray(a)?a.join(', '):asText(v);}catch{return asText(v);}};S.rows=rows.map(r=>({id:asText(r.Record_ID),mode:asText(r.Mode),name:asText(r.Character),title:asText(r.Title),saga:asText(r.Title),series:asText(r.Series),rarity:asText(r.Rarity),element:asText(r.Element),power:Number(r.Power_Level),hp:Number(r.HP),atk:Number(r.Attack),def:r.Has_Defense==='Yes'?Number(r.Defense):null,superAttack:asText(r.Super_Attack),passive:asText(r.Passive_Text),categories:textList(r.Categories),transforms:asText(r.Transforms_Into),basis:asText(r.Stat_Basis)})).filter(r=>modes.includes(r.mode)&&(r.mode==='Saga Power'?Number.isFinite(r.power)&&r.power>0:[r.hp,r.atk].every(v=>Number.isFinite(v)&&v>0)&&(r.def===null||Number.isFinite(r.def)))).sort((a,b)=>Number(a.id)-Number(b.id));S.profiles=profiles.map(p=>({name:asText(p.Name),ki:asText(p.Ki_Raw),maxKi:asText(p.Max_Ki_Raw),race:asText(p.Race),affiliation:asText(p.Affiliation),description:asText(p.Description),asset:asText(p.Asset)}));if(!pool().length)throw Error('No valid records returned for Dokkan.');S.loaded=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});S.pick=defaults();render();}
+  function tick(now) {
+    const dt = lastFrame == null ? 0 : now - lastFrame;
+    lastFrame = now;
+    if (S.quality === "Auto" && dt > 0 && dt < 100 && canMove()) {
+      debt = Math.max(0, debt + (dt > 22 ? 2 : -1));
+      if (debt > 10 && autoLevel > 0) {
+        autoLevel--;
+        debt = 0;
+        applyQuality();
+      }
+    }
+    clock.time += Math.min(80, dt) * S.speed;
+    const event = S.match.events[clock.turn];
+    const duration = event.superHit ? 1640 : 1050;
+    const t = Math.min(1, clock.time / duration);
+    const final = clock.turn === S.match.events.length - 1;
+    if (clock.turn === 0 && t > 0.23 && S.banner.textContent === "FIGHT!")
+      S.banner.textContent = "";
+    if (!clock.cued) {
+      clock.cued = true;
+      S.round.textContent = String(event.turn).padStart(2, "0");
+      S.move.textContent = event.move.toUpperCase();
+      if (
+        event.superHit &&
+        canMove() &&
+        quality() > 0 &&
+        event.attacker !== 2
+      ) {
+        S.cut.replaceChildren();
+        portrait(S.pick[event.attacker], S.cut, "cutin-art");
+        E("strong", "", event.move, S.cut);
+        S.cut.classList.remove("hidden");
+      }
+    }
+    if (t > 0.32) S.cut.classList.add("hidden");
+    if (canMove()) scene?.frame(event, t, final);
+    if (t >= 0.55 && S.index === clock.turn) {
+      step(true);
+      if (final)
+        S.banner.textContent = S.match.winner === null ? "DRAW" : "K.O.!";
+    }
+    if (t >= 1) {
+      scene?.reset();
+      if (final) {
+        finish();
+        return;
+      }
+      clock = { turn: S.index, time: 0 };
+    }
+    frameId = requestAnimationFrame(tick);
+  }
 
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(S.expanded){toggleArena();return;}hidePeek();}if(document.querySelector('.profile-modal'))return;if(e.code==='Space'&&S.page==='battle'&&!/INPUT|SELECT|BUTTON/.test(document.activeElement.tagName)){e.preventDefault();if(!S.index)startBattle();else S.pause.click();}});boot().catch(error);
+  function beginScene(arena) {
+    const group = E("div", "cast", undefined, arena);
+    const poses = new Image();
+    poses.decoding = "async";
+    if (S.pick.some((r) => ["Goku", "Vegeta"].includes(profileFor(r)?.name))) {
+      poses.src = "assets/poses.webp";
+    }
+    S.fighters = S.pick.map((record, i) => {
+      const rig = E("div", "rig rig" + i, undefined, group);
+      const art = svgEl(
+        "svg",
+        { viewBox: "-150 -310 300 350", "aria-hidden": "true" },
+        rig,
+      );
+      const name = profileFor(record)?.name;
+      if (name === "Goku" || name === "Vegeta") {
+        poses
+          .decode()
+          .then(() => {
+            if (!rig.isConnected) return;
+            const pose = E("div", "pose " + name, undefined, rig);
+            pose.setAttribute("aria-hidden", "true");
+            rig.classList.add("posed");
+          })
+          .catch(() => {}); // The base image remains visible if decoding fails.
+      }
+      const sprite = fighter(art, record, i);
+      sprite.setAttribute("transform", i ? "scale(-1 1)" : "");
+      return rig;
+    });
+    import("./director.js")
+      .then((module) => {
+        if (arena.isConnected && !S.finished)
+          scene = module.director(arena, S.fighters, quality);
+      })
+      .catch(() => {
+        if (arena.isConnected)
+          toast("Effects unavailable. Combat and stats are still active.");
+      });
+  }
+
+  function startBattle() {
+    if (S.finished) {
+      battleScreenReset();
+      return;
+    }
+    if (clock) return;
+    S.start.disabled = true;
+    S.pause.disabled = false;
+    S.arena.classList.add("fight-running");
+    S.pause.focus({ preventScroll: true });
+    S.banner.textContent = "FIGHT!";
+    S.log.replaceChildren();
+    clock = { turn: 0, time: 0 };
+    schedule();
+  }
+
+  function hitFeedback(e) {
+    if (!canMove()) return;
+    const targets = e.attacker === 2 ? [0, 1] : [1 - e.attacker];
+    for (const i of targets) {
+      const label = E(
+        "div",
+        "hit-number hit" + i,
+        "−" + fmt(e.damage),
+        S.arena,
+      );
+      const anim = animateNode(
+        label,
+        [
+          { opacity: 0, transform: "translate(-50%,20px) scale(.7)" },
+          {
+            opacity: 1,
+            transform: "translate(-50%,0) scale(1.16)",
+            offset: 0.18,
+          },
+          {
+            opacity: 1,
+            transform: "translate(-50%,-9px) scale(1)",
+            offset: 0.62,
+          },
+          { opacity: 0, transform: "translate(-50%,-32px)" },
+        ],
+        { duration: 580 / S.speed },
+      );
+      if (anim)
+        anim.finished.then(
+          () => label.remove(),
+          () => label.remove(),
+        );
+      else label.remove();
+    }
+  }
+
+  function pauseVisuals(paused) {
+    S.arena?.classList.toggle("is-paused", paused);
+    activeAnimations.forEach((a) => {
+      if (paused) a.pause();
+      else a.play();
+    });
+    if (paused) S.previousBanner = S.banner.textContent;
+    S.banner.textContent = paused ? "PAUSED" : S.previousBanner;
+  }
+  function toggleArena() {
+    S.expanded = !S.expanded;
+    root.classList.toggle("arena-expanded", S.expanded);
+    document.body.style.overflow = S.expanded ? "hidden" : "";
+    S.expand.textContent = S.expanded ? "↙ COLLAPSE ARENA" : "↗ EXPAND ARENA";
+    S.expand.setAttribute("aria-pressed", String(S.expanded));
+    root
+      .querySelectorAll("header,footer,.mode-bar,.battle-below")
+      .forEach((node) => {
+        node.inert = S.expanded;
+      });
+  }
+
+  const fmt = (n) =>
+    n >= 1e15
+      ? (n / 1e15).toFixed(2) + " Q"
+      : n >= 1e12
+        ? (n / 1e12).toFixed(2) + " T"
+        : n >= 1e9
+          ? (n / 1e9).toFixed(2) + " B"
+          : n >= 1e6
+            ? (n / 1e6).toFixed(2) + " M"
+            : n >= 1e3
+              ? (n / 1e3).toFixed(1) + " K"
+              : n.toLocaleString();
+  const modes = ["Dokkan", "Pettan", "Saga Power"];
+  const pools = new Map();
+  const pool = () => pools.get(S.mode) || [];
+  const metric = (r) => (r.mode === "Saga Power" ? r.power : r.atk);
+  const statLabel = () => (S.mode === "Saga Power" ? "POWER LEVEL" : "ATTACK");
+  const stages = [
+    {
+      name: "Rocky Wasteland",
+      sub: "A classic showdown beneath a burning sky",
+      sky: "#9c4d25",
+      ground: "#ae6633",
+    },
+    {
+      name: "Planet Namek",
+      sub: "Emerald skies. A battle beyond Earth.",
+      sky: "#246b69",
+      ground: "#68883f",
+    },
+    {
+      name: "World Tournament",
+      sub: "Step into the ring. Make your power count.",
+      sky: "#287aac",
+      ground: "#cbb783",
+    },
+    {
+      name: "City Ruins",
+      sub: "One final clash among the fallen towers",
+      sky: "#273f4d",
+      ground: "#535d62",
+    },
+  ];
+  const family = (n) =>
+    /gogeta/i.test(n)
+      ? "gogeta"
+      : /vegito|vegetto/i.test(n)
+        ? "vegito"
+        : /goku/i.test(n)
+          ? "goku"
+          : /vegeta/i.test(n)
+            ? "vegeta"
+            : /gohan/i.test(n)
+              ? "gohan"
+              : /trunks/i.test(n)
+                ? "trunks"
+                : /piccolo/i.test(n)
+                  ? "piccolo"
+                  : /freeza|frieza|cooler/i.test(n)
+                    ? "frieza"
+                    : /cell/i.test(n)
+                      ? "cell"
+                      : /buu|boo/i.test(n)
+                        ? "buu"
+                        : /krillin/i.test(n)
+                          ? "krillin"
+                          : /18/.test(n)
+                            ? "18"
+                            : /17/.test(n)
+                              ? "17"
+                              : /roshi/i.test(n)
+                                ? "roshi"
+                                : "other";
+
+  function normalize(n) {
+    return String(n)
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+  }
+  const aliases = {
+    freezer: "frieza",
+    freeza: "frieza",
+    celula: "cell",
+    bills: "beerus",
+    vegetto: "vegito",
+    tenshinhan: "tien",
+    "majin buu": "buu",
+  };
+  function canon(n) {
+    let v = normalize(n);
+    return aliases[v] || v;
+  }
+  const profileCache = new Map();
+  function profileFor(r) {
+    if (!profileCache.has(r.name)) profileCache.set(r.name, matchProfile(r));
+    return profileCache.get(r.name);
+  }
+  function matchProfile(r) {
+    const name = canon(r.name);
+    let exact = S.profiles.find((p) => canon(p.name) === name);
+    if (exact) return exact;
+    let hits = S.profiles.filter((p) =>
+      (" " + name + " ").includes(" " + canon(p.name) + " "),
+    );
+    hits = hits.filter(
+      (p) =>
+        !hits.some((q) => q !== p && canon(q.name).includes(canon(p.name))),
+    );
+    return hits.length === 1 ? hits[0] : null;
+  }
+  function portrait(r, parent, cls = "portrait") {
+    const prof = profileFor(typeof r === "string" ? { name: r } : r);
+    if (prof && prof.asset) {
+      if (["portrait", "archive-art", "peek-art"].includes(cls)) {
+        const id = Number(prof.asset.split("/").pop().split(".")[0]);
+        const thumb = E("span", cls + " thumb", undefined, parent);
+        thumb.style.backgroundPosition =
+          ((id % 8) * 100) / 7 + "% " + (Math.floor(id / 8) * 100) / 7 + "%";
+        thumb.setAttribute("aria-hidden", "true");
+        return thumb;
+      }
+      const img = E("img", cls, undefined, parent);
+      img.src = prof.asset;
+      img.alt = prof.name + " base-character artwork";
+      img.decoding = "async";
+      img.loading = cls === "hero-portrait" ? "eager" : "lazy";
+      img.onerror = () => {
+        img.style.display = "none";
+        E("span", "art-fallback", "?", parent);
+      };
+      return img;
+    }
+    const a = E("div", cls + " silhouette", undefined, parent);
+    a.textContent = "?";
+    a.setAttribute("aria-label", "Artwork unavailable for this character");
+    return a;
+  }
+  function showProfile(r) {
+    hidePeek();
+    const previous = document.activeElement,
+      p = profileFor(r),
+      overlay = E("div", "profile-modal", undefined, root),
+      box = E("section", "profile-box", undefined, overlay);
+    const close = () =>
+      popClose(overlay, () => {
+        if (previous?.isConnected) previous.focus();
+      });
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
+    box.setAttribute("aria-label", r.name + " character details");
+    button("CLOSE ×", close, box, "btn outline close-profile").focus();
+    overlay.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        close();
+      }
+      if (e.key === "Tab") {
+        const items = [...box.querySelectorAll("button,[tabindex]")];
+        if (items.length === 1) {
+          e.preventDefault();
+          items[0].focus();
+        }
+      }
+    });
+    portrait(r, box, "profile-art");
+    E("div", "eyebrow", r.mode + " / CARD DETAILS", box);
+    E("h2", "", r.name, box);
+    E("p", "", r.title, box);
+    E("p", "", r.basis, box);
+    if (r.mode !== "Profile") {
+      E("h3", "", "COMBAT STATS", box);
+      E(
+        "p",
+        "",
+        r.mode === "Saga Power"
+          ? "Power level: " + r.power.toLocaleString()
+          : `HP ${r.hp.toLocaleString()} · Attack ${r.atk.toLocaleString()} · Defense ${r.def === null ? "not supplied" : r.def.toLocaleString()} · Type ${r.element || "—"}`,
+        box,
+      );
+    }
+    if (r.superAttack) {
+      E("h3", "", "SUPER ATTACK", box);
+      E("p", "", r.superAttack, box);
+    }
+    if (r.passive) {
+      E("h3", "", "PASSIVE / REFERENCE ONLY", box);
+      E("p", "", r.passive, box);
+    }
+    if (r.transforms) {
+      E("h3", "", "TRANSFORMATION / REFERENCE ONLY", box);
+      E("p", "", r.transforms, box);
+    }
+    if (r.categories) {
+      E("h3", "", "CATEGORIES", box);
+      E("p", "", r.categories, box);
+    }
+    if (p) {
+      E("h3", "", "CHARACTER PROFILE / " + p.name, box);
+      E("p", "", p.race + " · " + p.affiliation, box);
+      E(
+        "p",
+        "",
+        `Profile Ki: ${p.ki} · Max Ki: ${p.maxKi} (original text; not used in combat)`,
+        box,
+      );
+      E("small", "", "BACKGROUND / ORIGINAL SPANISH TEXT", box);
+      E("p", "bio", p.description, box);
+      E(
+        "small",
+        "",
+        "Artwork depicts the base character, not necessarily the selected card form.",
+        box,
+      );
+    } else
+      E("p", "", "No unambiguous character profile matched this card.", box);
+    overlay.onclick = (e) => {
+      if (e.target === overlay) close();
+    };
+  }
+  function changeMode(mode) {
+    stop();
+    S.mode = mode;
+    S.series = "All series";
+    S.saga = "All sagas";
+    S.search = "";
+    S.rarity = "All rarities";
+    S.variant = "All variants";
+    S.limit = 48;
+    S.hp = null;
+    S.pick = defaults();
+    S.page = "roster";
+    render();
+    window.scrollTo(0, 0);
+  }
+  function defaults() {
+    const rs = pool();
+    let a = rs.find((r) => /^(super saiyan )?goku$/i.test(r.name)) || rs[0],
+      b =
+        rs.find((r) => /^(super saiyan )?vegeta$/i.test(r.name)) ||
+        rs.find((r) => r.id !== a.id);
+    return [a, b];
+  }
+
+  function error(err) {
+    stop();
+    root.textContent = "";
+    E("h1", "", "Arena could not load", root);
+    E("p", "error", err.message || String(err), root);
+    button("Retry", () => location.reload(), root);
+  }
+
+  function shenronBanner(header) {
+    const banner = E("div", "shenron-banner", undefined, header);
+    banner.setAttribute("role", "img");
+    banner.setAttribute(
+      "aria-label",
+      "Shenron, the emerald wish dragon, with blinking red eyes",
+    );
+    const svg = svgEl(
+      "svg",
+      { viewBox: "0 0 2172 724", class: "shenron-art", "aria-hidden": "true" },
+      banner,
+    );
+    svgEl(
+      "image",
+      { href: "assets/banner.webp", width: 2172, height: 724 },
+      svg,
+    );
+    const eyes = [
+      {
+        cx: 1009,
+        cy: 350,
+        rotation: 32,
+        lid: "M974 316 Q1017 333 1049 375 Q1006 389 976 359Z",
+      },
+      {
+        cx: 1168,
+        cy: 350,
+        rotation: -32,
+        lid: "M1202 316 Q1157 333 1130 375 Q1177 389 1200 359Z",
+      },
+    ];
+    eyes.forEach((eye, i) => {
+      const g = svgEl("g", { class: "shenron-eye eye" + i }, svg);
+      svgEl(
+        "ellipse",
+        {
+          cx: eye.cx,
+          cy: eye.cy,
+          rx: 30,
+          ry: 17,
+          transform: `rotate(${eye.rotation},${eye.cx},${eye.cy})`,
+          class: "shenron-eye-glow",
+          fill: "#ff1028",
+        },
+        g,
+      );
+      svgEl(
+        "path",
+        {
+          d: eye.lid,
+          fill: "#214f13",
+          stroke: "#0c270a",
+          "stroke-width": 3,
+          class: "shenron-eye-lid",
+        },
+        g,
+      );
+    });
+  }
+
+  function shell() {
+    root.textContent = "";
+    root.className =
+      "arena-app glass-edition" + (S.motion ? "" : " motion-off");
+    root.dataset.page = S.page;
+    let ambience = E("div", "ambient-field", undefined, root);
+    ambience.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < 3; i++) E("span", "orb orb" + i, undefined, ambience);
+    const header = E("header", "", undefined, root);
+    shenronBanner(header);
+    const brand = E("div", "brand", undefined, header);
+    E("span", "ball", "★", brand);
+    const title = E("div", "", undefined, brand);
+    E("h1", "", "Dragon ball Z", title);
+    E("small", "", "BATTLE ARENA", title);
+    let nav = E("nav", "", undefined, header);
+    [
+      ["roster", "01  FIGHTERS"],
+      ["stages", "02  STAGE"],
+      ["battle", "03  BATTLE"],
+      ["intel", "04  SCOUTER"],
+    ].forEach(([id, label]) =>
+      button(
+        label,
+        () => go(id),
+        nav,
+        "nav " + (S.page === id ? "active" : ""),
+      ),
+    );
+    E(
+      "span",
+      "live",
+      S.rows.length
+        ? "● " + S.rows.length.toLocaleString() + " BATTLE RECORDS"
+        : "CONNECTING…",
+      header,
+    );
+    S.main = E("main", "", undefined, root);
+    {
+      const bar = E("div", "mode-bar", undefined, S.main);
+      E("span", "eyebrow", "BATTLE SYSTEM", bar);
+      modes.forEach((m) =>
+        button(
+          m,
+          () => changeMode(m),
+          bar,
+          "mode-tab " + (S.mode === m ? "selected" : ""),
+        ),
+      );
+      E(
+        "small",
+        "",
+        S.mode === "Dokkan"
+          ? "HP + ATTACK + DEFENSE"
+          : S.mode === "Pettan"
+            ? "HP + ATTACK"
+            : "ORIGINAL SAGA POWER LEVELS",
+        bar,
+      );
+    }
+    motionControls(header);
+    applyQuality();
+    header.querySelector(".active")?.setAttribute("aria-current", "page");
+    if (!S.rows.length) {
+      header.querySelector("nav").inert = true;
+      S.main.querySelector(".mode-bar").inert = true;
+    }
+    let foot = E("footer", "", undefined, root);
+    E(
+      "span",
+      "",
+      "SOURCES / Dokkan · Pettan · Saga power · Character profiles / Bundled data snapshot",
+      foot,
+    );
+    E(
+      "span",
+      "",
+      S.loaded
+        ? "Loaded " + S.loaded + " · Fan-made power simulation"
+        : "Loading battle data…",
+      foot,
+    );
+  }
+  function go(page) {
+    if (page === "battle" && !S.pick.every(Boolean)) {
+      S.page = "roster";
+      render();
+      toast("Choose a fighter for both sides first.");
+      return;
+    }
+    if (S.page === "battle") stop();
+    S.page = page;
+    render();
+    window.scrollTo(0, 0);
+  }
+  function toast(t) {
+    const n = E("div", "toast", t, root);
+    setTimeout(() => n.remove(), 3000);
+  }
+  function render() {
+    stop();
+    clearEffects();
+    shell();
+    if (!S.rows.length) {
+      S.main.setAttribute("aria-busy", "true");
+      const ghost = E("div", "selection-hero skeleton", undefined, S.main);
+      E("div", "fighter-panel", undefined, ghost);
+      E("p", "loading", "Loading fighters…", ghost);
+      E("div", "fighter-panel", undefined, ghost);
+      return;
+    }
+    ({ roster, stages: stageScreen, battle: battleScreen, intel: loadCharts })[
+      S.page
+    ]();
+  }
+  async function loadCharts() {
+    const page = S.main;
+    const pending = E("p", "loading", "Loading match analysis…", page);
+    try {
+      if (!window.d3) await import("./d3.min.js");
+      if (!page.isConnected) return;
+      pending.remove();
+      intel();
+      page.querySelectorAll(".power-chart rect").forEach((bar, i) => {
+        const id = S.pick[i % 2].id;
+        bar.dataset.record = id;
+        animateNode(bar, [{ opacity: 0.25 }, { opacity: 1 }], {
+          duration: 280,
+          delay: i * 32,
+          fill: "backwards",
+        });
+      });
+    } catch (error) {
+      if (page.isConnected)
+        E("p", "error", "Analysis unavailable. Reload to retry.", page);
+      console.error(error);
+    }
+  }
+  function refreshLineup() {
+    const hero = S.main.querySelector(".selection-hero");
+    const old = hero.querySelectorAll(".fighter-panel");
+    old.forEach((node, i) => {
+      const holder = document.createDocumentFragment();
+      panelFighter(S.pick[i], i, holder);
+      node.replaceWith(holder);
+    });
+    S.main.querySelector(".section-heading span").textContent =
+      "Assigning to P" + (S.slot + 1) + " · Click a corner to switch";
+    for (const card of S.grid.querySelectorAll("button")) {
+      const sides = S.pick.flatMap((r, i) =>
+        r.id === card.dataset.record ? ["P" + (i + 1)] : [],
+      );
+      card.className =
+        "fighter-card" +
+        (sides.length ? " picked " + sides[0].toLowerCase() : "");
+      card.querySelector(".pick-badge")?.remove();
+      if (sides.length) E("span", "pick-badge", sides.join(" / "), card);
+    }
+  }
+  function panelFighter(r, i, parent) {
+    const c = E("section", "fighter-panel side" + i, undefined, parent);
+    button(
+      i === 0 ? "P1 / RED CORNER" : "P2 / BLUE CORNER",
+      () => {
+        S.slot = i;
+        refreshLineup();
+        S.main.querySelector(".chosen").focus({ preventScroll: true });
+      },
+      c,
+      "corner " + (S.slot === i ? "chosen" : ""),
+    );
+    if (!r) {
+      E("h2", "", "SELECT A FIGHTER", c);
+      return;
+    }
+    portrait(r, c, "hero-portrait");
+    const content = E("div", "fighter-info", undefined, c);
+    E(
+      "div",
+      "tag",
+      r.mode === "Saga Power"
+        ? r.series.toUpperCase()
+        : r.rarity + " / " + r.element,
+      content,
+    );
+    E("h2", "fighter-name", r.name, content);
+    E("p", "saga-label", r.title, content);
+    if (r.mode === "Saga Power") {
+      E("small", "", "POWER LEVEL", content);
+      E("strong", "power", fmt(r.power), content);
+    } else {
+      let stats = E("div", "fighter-stats", undefined, content);
+      [
+        ["HP", r.hp],
+        ["ATK", r.atk],
+        ["DEF", r.def],
+      ].forEach(([k, v]) => {
+        let st = E("div", "", undefined, stats);
+        E("small", "", k, st);
+        E("strong", "", v === null ? "—" : fmt(v), st);
+      });
+    }
+    E("div", "exact", r.basis, content);
+    button("PROFILE + SKILLS", () => showProfile(r), content, "profile-link");
+  }
+  function roster() {
+    let hero = E("section", "selection-hero", undefined, S.main);
+    panelFighter(S.pick[0], 0, hero);
+    let vs = E("div", "versus", undefined, hero);
+    E("div", "eyebrow", "BUILD YOUR MATCHUP", vs);
+    E("strong", "", "VS", vs);
+    E("p", "", "Choose your fighters", vs);
+    button("SELECT STAGE  →", () => go("stages"), vs, "btn primary");
+    panelFighter(S.pick[1], 1, hero);
+    let strip = E("div", "section-heading", undefined, S.main);
+    E("h2", "", "SELECT CHARACTER", strip);
+    E(
+      "span",
+      "",
+      `Assigning to ${S.slot === 0 ? "P1 / Red" : "P2 / Blue"} · Click a corner to switch`,
+      strip,
+    );
+    const filters = E("div", "filters", undefined, S.main);
+    let search = E("input", "search", undefined, filters);
+    search.placeholder = "Search character, title, category or move…";
+    search.value = S.search;
+    search.setAttribute("aria-label", "Search characters");
+    search.oninput = () => {
+      S.search = search.value;
+      S.limit = 48;
+      drawCards();
+    };
+    if (S.mode === "Saga Power") {
+      select(
+        filters,
+        ["All series", ...new Set(pool().map((x) => x.series))],
+        S.series,
+        (v) => {
+          S.series = v;
+          S.saga = "All sagas";
+          S.limit = 48;
+          render();
+        },
+      );
+      select(
+        filters,
+        [
+          "All sagas",
+          ...new Set(
+            pool()
+              .filter((x) => S.series === "All series" || x.series === S.series)
+              .map((x) => x.title),
+          ),
+        ],
+        S.saga,
+        (v) => {
+          S.saga = v;
+          S.limit = 48;
+          drawCards();
+        },
+      );
+    } else {
+      select(
+        filters,
+        ["All rarities", ...new Set(pool().map((x) => x.rarity))],
+        S.rarity,
+        (v) => {
+          S.rarity = v;
+          S.limit = 48;
+          drawCards();
+        },
+      );
+      if (S.mode === "Dokkan")
+        select(
+          filters,
+          ["All variants", "Base only", "EZA only"],
+          S.variant,
+          (v) => {
+            S.variant = v;
+            S.limit = 48;
+            drawCards();
+          },
+        );
+    }
+    button(
+      "RANDOM MATCH",
+      () => {
+        S.hp = null;
+        let rs = pool(),
+          i = Math.floor(Math.random() * rs.length),
+          j = (i + 1 + Math.floor(Math.random() * (rs.length - 1))) % rs.length;
+        S.pick = [rs[i], rs[j]];
+        refreshLineup();
+      },
+      filters,
+      "btn outline",
+    );
+    S.count = E("div", "count", "", S.main);
+    S.grid = E("div", "roster-grid", undefined, S.main);
+    S.more = E("div", "more", undefined, S.main);
+    drawCards();
+  }
+  function drawCards() {
+    let rows = pool().filter(
+      (r) =>
+        (S.series === "All series" || r.series === S.series) &&
+        (S.saga === "All sagas" || r.title === S.saga) &&
+        (S.rarity === "All rarities" || r.rarity === S.rarity) &&
+        (S.variant === "All variants" ||
+          (S.variant === "EZA only"
+            ? r.basis.startsWith("EZA")
+            : r.basis.startsWith("Base"))) &&
+        r.searchText.includes(S.search.toLowerCase()),
+    );
+    const fragment = document.createDocumentFragment();
+    S.more.textContent = "";
+    S.count.textContent =
+      rows.length.toLocaleString() +
+      " selectable records · " +
+      (S.mode === "Dokkan"
+        ? "Base and EZA are separate variants; last listed stat slot used."
+        : S.mode === "Pettan"
+          ? "Pettan supplies no defense stat; only HP and Attack affect combat."
+          : "Same character in different sagas has separate power values.");
+    hidePeek();
+    rows.slice(S.limit - 48, S.limit).forEach((r, cardIndex) => {
+      let picked = S.pick.findIndex((x) => x && x.id === r.id),
+        b = button(
+          "",
+          () => {
+            S.hp = null;
+            S.pick[S.slot] = r;
+            const target = S.slot;
+            const start = b.getBoundingClientRect();
+            S.slot = 1 - S.slot;
+            hidePeek();
+            refreshLineup();
+            const hero = S.main.querySelector(
+              ".side" + target + " .hero-portrait",
+            );
+            const end = hero.getBoundingClientRect();
+            if (end.bottom > 0 && end.top < innerHeight && canMove()) {
+              const dx =
+                start.left + start.width / 2 - end.left - end.width / 2;
+              const dy =
+                start.top + start.height / 2 - end.top - end.height / 2;
+              animateNode(
+                hero,
+                [
+                  {
+                    transform:
+                      "translate(" + dx + "px," + dy + "px) scale(.22)",
+                    opacity: 0.25,
+                  },
+                  { transform: "none", opacity: 1 },
+                ],
+                { duration: 300, easing: "cubic-bezier(.2,.82,.25,1.08)" },
+              );
+            }
+          },
+          fragment,
+          "fighter-card " + (picked >= 0 ? "picked p" + (picked + 1) : ""),
+        );
+      b.dataset.record = r.id;
+      portrait(r, b);
+      const t = E("div", "card-text", undefined, b);
+      E("b", "", r.name, t);
+      E("small", "", r.title, t);
+      E(
+        "strong",
+        "",
+        (r.mode === "Saga Power" ? "PL " : "ATK ") + fmt(metric(r)),
+        t,
+      );
+      if (r.mode !== "Saga Power")
+        E(
+          "small",
+          "type-label " + r.element,
+          r.element + " / " + (r.basis.startsWith("EZA") ? "EZA" : r.rarity),
+          t,
+        );
+      if (picked >= 0) E("span", "pick-badge", "P" + (picked + 1), b);
+      b.setAttribute("aria-label", r.name + " / " + r.title + " / " + r.basis);
+      attachPeek(b, r, cardIndex);
+    });
+    S.grid.replaceChildren(fragment);
+    if (!rows.length)
+      E("p", "", "No fighters match. Try another search or filter.", S.grid);
+    if (rows.length > S.limit)
+      button(
+        "NEXT 48  →",
+        () => {
+          S.limit += 48;
+          drawCards();
+          focusPage();
+        },
+        S.more,
+        "btn outline",
+      );
+    if (S.limit > 48)
+      button(
+        "← PREVIOUS 48",
+        () => {
+          S.limit -= 48;
+          drawCards();
+          focusPage();
+        },
+        S.more,
+        "btn outline",
+      );
+    if (rows.length > 48)
+      E(
+        "span",
+        "count",
+        String(S.limit - 47) +
+          "–" +
+          Math.min(rows.length, S.limit) +
+          " of " +
+          rows.length,
+        S.more,
+      );
+  }
+  function focusPage() {
+    S.grid.querySelector("button")?.focus({ preventScroll: true });
+    S.grid.scrollIntoView({ block: "start" });
+  }
+  function select(parent, opts, value, fn) {
+    let s = E("select", "", undefined, parent);
+    opts.forEach((o) => {
+      let n = E("option", "", o, s);
+      n.value = o;
+    });
+    s.setAttribute(
+      "aria-label",
+      opts[0].includes("speed") ? "Playback speed" : opts[0],
+    );
+    s.value = value;
+    s.onchange = () => fn(s.value);
+    return s;
+  }
+  function stageScreen() {
+    if (!navigator.connection?.saveData && !lowDevice) {
+      // One small local module. No stage-specific images are prefetched.
+      import("./director.js").catch(() => {});
+    }
+    E("div", "eyebrow", "SET THE SCENE", S.main);
+    E("h2", "screen-title", "SELECT STAGE", S.main);
+    E(
+      "p",
+      "muted",
+      "Stages change the scenery. Your selected battle system decides the fight.",
+      S.main,
+    );
+    let preview = E("div", "stage-preview", undefined, S.main);
+    world(preview, S.stage);
+    let label = E("div", "stage-caption", undefined, preview);
+    E("h2", "", stages[S.stage].name, label);
+    E("p", "", stages[S.stage].sub, label);
+    let grid = E("div", "stage-grid", undefined, S.main);
+    stages.forEach((s, i) => {
+      let b = button(
+        "",
+        () => {
+          S.stage = i;
+          preview.querySelector(".landscape").remove();
+          world(preview, i);
+          label.querySelector("h2").textContent = s.name;
+          label.querySelector("p").textContent = s.sub;
+          grid.querySelectorAll("button").forEach((item, index) => {
+            item.classList.toggle("selected", i === index);
+            item.setAttribute("aria-pressed", String(i === index));
+            item.querySelector("small").textContent =
+              i === index ? "✓ SELECTED" : "SELECT ARENA";
+          });
+        },
+        grid,
+        "stage-card " + (i === S.stage ? "selected" : ""),
+      );
+      b.setAttribute("aria-pressed", String(i === S.stage));
+      let mini = E("div", "stage-mini", undefined, b);
+      world(mini, i);
+      E("b", "", s.name, b);
+      E("small", "", i === S.stage ? "✓ SELECTED" : "SELECT ARENA", b);
+    });
+    let actions = E("div", "actions", undefined, S.main);
+    button("← FIGHTERS", () => go("roster"), actions, "btn outline");
+    button("ENTER BATTLE  →", () => go("battle"), actions, "btn primary");
+  }
+  function svgEl(tag, attrs, parent) {
+    let n = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (let k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.append(n);
+    return n;
+  }
+  function world(parent, idx) {
+    const backdrop = E("div", "landscape stage" + idx, undefined, parent);
+    backdrop.style.backgroundColor = stages[idx].sky;
+    backdrop.setAttribute("aria-hidden", "true");
+  }
+  function fighter(parent, r, side) {
+    let prof = profileFor(r);
+    if (prof && prof.asset) {
+      let g = svgEl(
+        "g",
+        {
+          class: "combatant fighter" + side,
+          transform: `translate(${side === 0 ? 330 : 870},375) scale(${side === 0 ? 1 : -1},1)`,
+        },
+        parent,
+      );
+      svgEl(
+        "ellipse",
+        { cx: 0, cy: 15, rx: 85, ry: 17, fill: "#000", opacity: 0.35 },
+        g,
+      );
+      svgEl(
+        "ellipse",
+        {
+          class: "aura",
+          cx: 0,
+          cy: -110,
+          rx: 93,
+          ry: 160,
+          fill: side === 0 ? "#ffb019" : "#37dfff",
+          opacity: 0.2,
+        },
+        g,
+      );
+      svgEl(
+        "image",
+        {
+          href: prof.asset,
+          x: -115,
+          y: -280,
+          width: 230,
+          height: 300,
+          preserveAspectRatio: "xMidYMax meet",
+        },
+        g,
+      );
+      return g;
+    }
+    let f = family(r.name),
+      color =
+        {
+          goku: "#ef6b22",
+          vegeta: "#234ac7",
+          gohan: "#7536aa",
+          trunks: "#526eae",
+          piccolo: "#7544b2",
+          frieza: "#f3f0ff",
+          cell: "#69b044",
+          buu: "#df6b98",
+          gogeta: "#e9aa25",
+          vegito: "#2445bb",
+        }[f] || "#c75929",
+      skin =
+        f === "piccolo"
+          ? "#71ab51"
+          : f === "frieza"
+            ? "#dac4ee"
+            : f === "cell"
+              ? "#78b54b"
+              : f === "buu"
+                ? "#ec9bb9"
+                : "#efba8d",
+      hair = /ssj|super saiyan/i.test(r.name) ? "#ffd74b" : "#151c28";
+    let g = svgEl(
+      "g",
+      {
+        class: "combatant fighter" + side,
+        transform: `translate(${side === 0 ? 330 : 870},375) scale(${side === 0 ? 1 : -1},1)`,
+      },
+      parent,
+    );
+    svgEl(
+      "ellipse",
+      { cx: 0, cy: 12, rx: 88, ry: 15, fill: "#000", opacity: 0.3 },
+      g,
+    );
+    svgEl(
+      "ellipse",
+      {
+        class: "aura",
+        cx: 0,
+        cy: -95,
+        rx: 85,
+        ry: 150,
+        fill: side === 0 ? "#ffb019" : "#37dfff",
+        opacity: 0.14,
+      },
+      g,
+    );
+    let body = svgEl("g", { class: "body" }, g);
+    svgEl(
+      "path",
+      {
+        d: "M-25 -83 L-51 -16 L-48 4 L-12 4 L3 -53 L27 0 L62 0 L55 -24 L28 -87Z",
+        fill: color,
+        stroke: "#172131",
+        "stroke-width": 5,
+      },
+      body,
+    );
+    svgEl(
+      "path",
+      {
+        d: "M-50 -17L-53 7 -12 7 -12 -12 M28 -16L28 6 66 6 59 -17",
+        fill: "#1b2e50",
+        stroke: "#172131",
+        "stroke-width": 5,
+      },
+      body,
+    );
+    svgEl(
+      "path",
+      {
+        d: "M-27 -162 Q0 -181 30 -156 L35 -84 Q0 -72 -35 -87Z",
+        fill: color,
+        stroke: "#172131",
+        "stroke-width": 5,
+      },
+      body,
+    );
+    svgEl(
+      "path",
+      {
+        d: "M-28 -154 L-53 -127 -30 -104 -17 -123 M26 -151 L54 -125 77 -146 88 -128 56 -101 14 -120",
+        fill: skin,
+        stroke: "#172131",
+        "stroke-width": 6,
+        "stroke-linejoin": "round",
+      },
+      body,
+    );
+    svgEl(
+      "path",
+      { d: "M-22 -162 L0 -125 22 -164 -2 -172Z", fill: "#152f63" },
+      body,
+    );
+    svgEl(
+      "path",
+      { d: "M-33 -87 H35", stroke: "#143b68", "stroke-width": 15 },
+      body,
+    );
+    svgEl(
+      "path",
+      {
+        d: "M-14 -170v-21h29v22",
+        fill: skin,
+        stroke: "#172131",
+        "stroke-width": 3,
+      },
+      body,
+    );
+    svgEl(
+      "path",
+      {
+        d: "M-28 -213 Q-30 -247 0 -249 Q32 -246 29 -212 L15 -183 -8 -181Z",
+        fill: skin,
+        stroke: "#172131",
+        "stroke-width": 4,
+      },
+      body,
+    );
+    if (!["frieza", "buu", "krillin", "roshi", "piccolo", "cell"].includes(f))
+      svgEl(
+        "path",
+        {
+          d: "M-28 -218L-49 -251 -21 -240 -31 -278 -5 -257 5 -290 19 -253 46 -270 32 -237 48 -234 22 -216 10 -238 -4 -216 -15 -232Z",
+          fill: hair,
+          stroke: "#152132",
+          "stroke-width": 4,
+        },
+        body,
+      );
+    else if (f === "piccolo" || f === "cell")
+      svgEl(
+        "path",
+        {
+          d: "M-27 -222L-33 -269 -6 -244 30 -270 28 -220Z",
+          fill: skin,
+          stroke: "#172131",
+          "stroke-width": 4,
+        },
+        body,
+      );
+    else if (f === "frieza")
+      svgEl(
+        "ellipse",
+        { cx: 0, cy: -234, rx: 19, ry: 15, fill: "#8545b4" },
+        body,
+      );
+    svgEl(
+      "path",
+      {
+        d: "M-20 -215L-5 -211 M8 -211L24 -218",
+        stroke: "#152132",
+        "stroke-width": 5,
+      },
+      body,
+    );
+    svgEl(
+      "path",
+      { d: "M-9 -195L9 -197", stroke: "#8d5147", "stroke-width": 3 },
+      body,
+    );
+    return g;
+  }
+  function battleScreen() {
+    let [a, b] = S.pick;
+    S.match = BattleEngine.plan(a, b, { typeAdv: S.typeAdv });
+    S.finished = false;
+    S.index = 0;
+    S.paused = false;
+    S.hp = [[0, ...S.match.maxHp]];
+    const top = E("div", "battle-heading", undefined, S.main);
+    E(
+      "div",
+      "",
+      stages[S.stage].name.toUpperCase() +
+        " / " +
+        S.mode.toUpperCase() +
+        " MATCH",
+      top,
+    );
+    E(
+      "span",
+      "",
+      S.mode === "Saga Power"
+        ? "POWER LEVEL RULES"
+        : "HP / ATK" + (S.mode === "Dokkan" ? " / DEF" : "") + " RULES",
+      top,
+    );
+    let arena = E("section", "battlefield", undefined, S.main);
+    world(arena, S.stage);
+    S.arena = arena;
+    beginScene(arena);
+    S.round = E("div", "turn-counter", "VS", arena);
+    S.round.setAttribute("aria-label", "Attack number");
+    E("div", "arena-vignette", undefined, arena);
+    E("div", "arena-scrim", undefined, root);
+    let hud = E("div", "hud", undefined, arena);
+    S.bars = [];
+    S.hpt = [];
+    S.pick.forEach((r, i) => {
+      let h = E("div", "health side" + i, undefined, hud);
+      E("b", "", r.name, h);
+      let bar = E("div", "health-track", undefined, h);
+      S.bars.push(E("div", "health-fill", "", bar));
+      S.hpt.push(
+        E(
+          "small",
+          "",
+          S.match.maxHp[i].toLocaleString() +
+            " / " +
+            S.match.maxHp[i].toLocaleString() +
+            " HP",
+          h,
+        ),
+      );
+      E(
+        "span",
+        "",
+        r.mode === "Saga Power"
+          ? fmt(r.power) + " POWER"
+          : r.element +
+              " / ATK " +
+              fmt(r.atk) +
+              " / DEF " +
+              (r.def === null ? "N/A" : fmt(r.def)),
+        h,
+      );
+    });
+    S.banner = E("div", "battle-banner", "READY?", arena);
+    S.move = E("div", "move-caption", "", arena);
+    S.cut = E("div", "super-cutin hidden", undefined, arena);
+    S.result = E("div", "result hidden", undefined, arena);
+    S.result.setAttribute("aria-live", "polite");
+    let controls = E("div", "battle-controls", undefined, S.main);
+    S.start = button(
+      "▶ START FIGHT",
+      () => startBattle(),
+      controls,
+      "btn primary",
+    );
+    S.pause = button(
+      "Ⅱ PAUSE",
+      () => {
+        if (!clock || S.finished) return;
+        S.paused = !S.paused;
+        S.pause.textContent = S.paused ? "▶ RESUME" : "Ⅱ PAUSE";
+        pauseVisuals(S.paused);
+        if (S.paused) stop();
+        else schedule();
+      },
+      controls,
+      "btn outline",
+    );
+    S.pause.disabled = true;
+    S.skip = button(
+      "SKIP TO RESULT",
+      () => {
+        stop();
+        if (!S.index) S.log.replaceChildren();
+        scene?.reset();
+        activeAnimations.forEach((a) => a.cancel());
+        while (S.index < S.match.events.length) step(false);
+        S.log.scrollTop = S.log.scrollHeight;
+        finish();
+      },
+      controls,
+      "btn outline",
+    );
+    select(
+      controls,
+      ["1× speed", "2× speed", "4× speed"],
+      S.speed + "× speed",
+      (v) => (S.speed = parseInt(v)),
+    );
+    if (S.mode !== "Saga Power") {
+      let label = E("label", "type-toggle", undefined, controls),
+        check = E("input", "", undefined, label);
+      check.type = "checkbox";
+      check.checked = S.typeAdv;
+      check.disabled = false;
+      label.append(document.createTextNode("Type advantage"));
+      check.onchange = () => {
+        S.typeAdv = check.checked;
+        stop();
+        render();
+      };
+    }
+    const setting = select(
+      controls,
+      ["Auto", "Cinematic", "Balanced", "Performance"],
+      S.quality,
+      (value) => {
+        S.quality = value;
+        applyQuality();
+      },
+    );
+    setting.setAttribute("aria-label", "Graphics quality");
+    setting.title = "Graphics quality";
+    S.expand = button("↗ EXPAND ARENA", toggleArena, controls, "btn outline");
+    S.expand.setAttribute("aria-pressed", "false");
+    button("← CHANGE FIGHTERS", () => go("roster"), controls, "btn outline");
+    let below = E("div", "battle-below", undefined, S.main),
+      log = E("section", "log-panel", undefined, below);
+    E("h3", "", "LIVE COMBAT LOG", log);
+    S.log = E(
+      "div",
+      "combat-log",
+      "Select Start Fight to run the simulation.",
+      log,
+    );
+    let rules = E("section", "rules", undefined, below);
+    E("h3", "", "SIMULATION RULES / " + S.mode.toUpperCase(), rules);
+    if (S.mode === "Saga Power") {
+      E(
+        "p",
+        "",
+        "Both fighters start at 100 HP. Higher power attacks first. Damage = 8 + 22 × attacker power ÷ combined power. Attacks alternate; equal power produces a draw.",
+        rules,
+      );
+    } else {
+      E(
+        "p",
+        "",
+        "Start HP comes from the selected record. Higher Attack takes the first turn; Attack ties use P1 initiative. Normal damage = max(1, round((0.32 × Attack − 0.10 × opponent Defense) × super multiplier × type multiplier)).",
+        rules,
+      );
+      E(
+        "p",
+        "",
+        S.mode === "Pettan"
+          ? "Pettan has no Defense field: no defense reduction applies. Every third attack is a simulated super (1.65×)."
+          : "Every third attack uses the card’s super-attack name with a custom 1.65× damage multiplier. Base/EZA variants use the last listed numeric stat slot, without assuming what the slots mean.",
+        rules,
+      );
+      E(
+        "p",
+        "",
+        "Optional type rule: AGL > STR > PHY > INT > TEQ > AGL. Advantage 1.2×, disadvantage 0.8×, otherwise 1×. Identical combat stats clash simultaneously and draw; matches end at knockout or 80 attacks.",
+        rules,
+      );
+    }
+    E(
+      "small",
+      "",
+      "Custom deterministic rules, not the official games’ combat engine. Passive, leader, link and transformation text is reference-only. Base-character artwork may differ from the chosen form. Stage is cosmetic.",
+      rules,
+    );
+  }
+
+  function battleScreenReset() {
+    stop();
+    render();
+    startBattle();
+  }
+
+  function step(animate) {
+    const e = S.match.events[S.index++];
+    if (!e) return;
+    S.hp.push([e.turn, ...e.hp]);
+    e.hp.forEach((v, i) => {
+      S.bars[i].style.transform = "scaleX(" + v / S.match.maxHp[i] + ")";
+      S.hpt[i].textContent =
+        v.toLocaleString("en-US", { maximumFractionDigits: 1 }) +
+        " / " +
+        S.match.maxHp[i].toLocaleString() +
+        " HP";
+    });
+    const name = e.attacker === 2 ? "Both fighters" : S.pick[e.attacker].name;
+    S.banner.textContent = "";
+    S.move.textContent =
+      e.move.toUpperCase() +
+      " / " +
+      fmt(e.damage) +
+      " DAMAGE" +
+      (e.mult !== 1 ? " / TYPE " + e.mult + "×" : "");
+    E(
+      "p",
+      e.superHit ? "super-log" : "",
+      `${String(e.turn).padStart(2, "0")}  ${name} · ${e.move} · −${e.damage.toLocaleString()} HP${e.mult !== 1 ? " · type " + e.mult + "×" : ""}`,
+      S.log,
+    );
+    if (animate) {
+      S.log.scrollTop = S.log.scrollHeight;
+      hitFeedback(e);
+    }
+  }
+  function finish() {
+    if (S.finished) return;
+    S.finished = true;
+    clock = null;
+    S.round.textContent = String(S.index).padStart(2, "0");
+    S.pause.disabled = true;
+    S.pause.textContent = "Ⅱ PAUSE";
+    S.move.textContent = "";
+    S.arena.classList.add("complete");
+    scene?.destroy();
+    scene = null;
+    stop();
+    S.paused = false;
+    S.arena.classList.remove("is-paused", "fight-running");
+    activeAnimations.forEach((a) => {
+      if (a.playState === "paused") a.play();
+    });
+    let winner = S.match.winner;
+    S.banner.textContent = winner === null ? "DRAW" : "K.O.!";
+    S.result.textContent = "";
+    S.result.classList.remove("hidden");
+    portrait(
+      winner === null ? S.pick[0] : S.pick[winner],
+      S.result,
+      "result-art",
+    );
+    if (winner !== null) S.fighters[1 - winner].classList.add("defeated");
+    S.cut.classList.add("hidden");
+    E(
+      "small",
+      "",
+      winner === null
+        ? "DRAW / " + S.match.reason.toUpperCase()
+        : "WINNER / " + (winner === 0 ? "RED CORNER" : "BLUE CORNER"),
+      S.result,
+    );
+    E(
+      "h2",
+      "",
+      winner === null ? "MATCH DRAWN" : S.pick[winner].name,
+      S.result,
+    );
+    E(
+      "p",
+      "",
+      winner === null
+        ? S.match.reason + " · " + S.index + " attacks"
+        : S.mode +
+            " · " +
+            S.index +
+            " attacks · " +
+            fmt(S.match.events.at(-1).hp[winner]) +
+            " HP remaining",
+      S.result,
+    );
+    button("REMATCH", () => battleScreenReset(), S.result, "btn primary");
+    button(
+      "VIEW MATCH ANALYSIS  →",
+      () => go("intel"),
+      S.result,
+      "btn outline",
+    );
+    if (S.arena.parentElement.contains(document.activeElement))
+      S.result.querySelector("button").focus({ preventScroll: true });
+    S.start.disabled = false;
+    S.start.textContent = "↻ REMATCH";
+    S.skip.disabled = true;
+    S.history.unshift({
+      mode: S.mode,
+      a: S.pick[0].name,
+      b: S.pick[1].name,
+      winner: winner === null ? "Draw" : S.pick[winner].name,
+      turns: S.index,
+    });
+    S.history = S.history.slice(0, 20);
+  }
+  function addReplayCursor(panel, chart, x, y) {
+    const marker = chart.append("g").attr("aria-hidden", "true");
+    const guide = marker
+      .append("line")
+      .attr("y1", 16)
+      .attr("y2", 190)
+      .attr("stroke", "#ffffff88")
+      .attr("stroke-dasharray", "4 4");
+    const dots = marker
+      .selectAll("circle")
+      .data(
+        S.pick.map((record, side) => ({
+          side,
+          key: record.id + "-" + side,
+        })),
+        (d) => d.key,
+      )
+      .join("circle")
+      .attr("r", 6)
+      .attr("stroke", "white")
+      .attr("fill", (d) => (d.side ? "#46c9ef" : "#ff9842"));
+    const input = E("input", "scrub", undefined, panel);
+    input.type = "range";
+    input.min = "0";
+    input.max = String(S.hp.length - 1);
+    input.value = input.max;
+    input.setAttribute("aria-label", "Inspect attack number");
+    const readout = E("output", "readout", undefined, panel);
+    function inspect(turn) {
+      const values = S.hp[turn];
+      const attack = S.match.events[turn - 1];
+      guide.attr("x1", x(turn)).attr("x2", x(turn));
+      dots
+        .attr("cx", x(turn))
+        .attr("cy", (d) =>
+          y((values[d.side + 1] * 100) / S.match.maxHp[d.side]),
+        );
+      const label = attack
+        ? "Attack " +
+          turn +
+          " · " +
+          attack.move +
+          " · " +
+          attack.damage.toLocaleString() +
+          " damage"
+        : "Starting HP";
+      readout.textContent =
+        label +
+        "   /   " +
+        S.pick
+          .map(
+            (r, i) =>
+              "P" +
+              (i + 1) +
+              " " +
+              r.name +
+              "  " +
+              values[i + 1].toLocaleString() +
+              " HP",
+          )
+          .join("   ·   ");
+      input.setAttribute("aria-valuetext", readout.textContent);
+    }
+    input.oninput = () => inspect(Number(input.value));
+    chart.on("click", (event) => {
+      input.value = Math.round(x.invert(d3.pointer(event, chart.node())[0]));
+      input.oninput();
+    });
+    inspect(Number(input.value));
+  }
+
+  function intel() {
+    E("div", "eyebrow", "LOOK BEYOND THE KNOCKOUT", S.main);
+    E("h2", "screen-title", "SCOUTER INTELLIGENCE", S.main);
+    let cards = E("div", "intel-metrics", undefined, S.main);
+    [
+      ["DOKKAN VARIANTS", S.rows.filter((r) => r.mode === "Dokkan").length],
+      ["PETTAN CARDS", S.rows.filter((r) => r.mode === "Pettan").length],
+      ["SAGA RECORDS", S.rows.filter((r) => r.mode === "Saga Power").length],
+      ["CHARACTER PROFILES", S.profiles.length],
+    ].forEach(([k, v]) => {
+      let c = E("div", "metric", undefined, cards);
+      E("small", "", k, c);
+      E("strong", "", v.toLocaleString(), c);
+    });
+    if (S.pick.every(Boolean)) {
+      let p = E("section", "chart-panel", undefined, S.main);
+      E(
+        "h3",
+        "",
+        S.mode === "Saga Power"
+          ? "MATCHUP POWER / LOGARITHMIC SCALE"
+          : "MATCHUP STATS / " + S.mode.toUpperCase(),
+        p,
+      );
+      E(
+        "p",
+        "muted",
+        S.mode === "Saga Power"
+          ? "Scale uses log₁₀(1 + power). Labels show the original power levels."
+          : "Bars compare the selected records on the same scale within each stat. P1 orange / P2 cyan.",
+        p,
+      );
+      if (S.mode === "Saga Power") {
+        let svg = d3
+            .select(p)
+            .append("svg")
+            .attr("viewBox", "0 0 1000 160")
+            .attr("class", "power-chart"),
+          max = Math.max(1, ...S.pick.map((x) => Math.log10(1 + x.power))),
+          x = d3.scaleLinear().domain([0, max]).range([240, 850]);
+        S.pick.forEach((r, i) => {
+          svg
+            .append("text")
+            .attr("x", 0)
+            .attr("y", 40 + i * 55)
+            .attr("fill", "#fff")
+            .text(r.name.length > 28 ? r.name.slice(0, 28) + "…" : r.name);
+          svg
+            .append("rect")
+            .attr("x", 240)
+            .attr("y", 20 + i * 55)
+            .attr("height", 30)
+            .attr("width", x(Math.log10(1 + r.power)) - 240)
+            .attr("fill", i === 0 ? "#ff9842" : "#46c9ef");
+          svg
+            .append("text")
+            .attr("x", x(Math.log10(1 + r.power)) + 12)
+            .attr("y", 40 + i * 55)
+            .attr("fill", "#ffe5a0")
+            .text(fmt(r.power));
+        });
+        svg
+          .append("g")
+          .attr("transform", "translate(0,130)")
+          .call(
+            d3
+              .axisBottom(x)
+              .tickValues(
+                d3.range(
+                  0,
+                  Math.floor(max) + 1,
+                  Math.max(1, Math.ceil(max / 6)),
+                ),
+              )
+              .tickFormat((d) => d3.format("~s")(10 ** d - 1)),
+          )
+          .attr("color", "#afb2bd");
+      } else {
+        let grid = E("div", "stat-charts", undefined, p);
+        [
+          ["START HP", "hp"],
+          ["ATTACK", "atk"],
+          ...(S.mode === "Dokkan" ? [["DEFENSE", "def"]] : []),
+        ].forEach(([label, key]) => {
+          let tile = E("div", "stat-chart", undefined, grid);
+          E("h3", "", label, tile);
+          let svg = d3
+              .select(tile)
+              .append("svg")
+              .attr("viewBox", "0 0 320 150")
+              .attr("class", "power-chart"),
+            max = d3.max(S.pick, (d) => d[key]),
+            x = d3.scaleLinear().domain([0, max]).nice().range([32, 260]);
+          S.pick.forEach((r, i) => {
+            svg
+              .append("rect")
+              .attr("x", 32)
+              .attr("y", 20 + i * 42)
+              .attr("width", x(r[key]) - 32)
+              .attr("height", 25)
+              .attr("fill", i === 0 ? "#ff9842" : "#46c9ef");
+            svg
+              .append("text")
+              .attr("x", x(r[key]) + 5)
+              .attr("y", 38 + i * 42)
+              .attr("fill", "#fff")
+              .attr("font-size", 11)
+              .text(fmt(r[key]));
+            svg
+              .append("text")
+              .attr("x", 0)
+              .attr("y", 38 + i * 42)
+              .attr("fill", "#aaa")
+              .attr("font-size", 10)
+              .text("P" + (i + 1));
+          });
+          svg
+            .append("g")
+            .attr("transform", "translate(0,115)")
+            .call(d3.axisBottom(x).ticks(4).tickFormat(d3.format("~s")))
+            .attr("color", "#96918a");
+        });
+        let detail = E("div", "matchup-details", undefined, p);
+        S.pick.forEach((r, i) => {
+          E("p", "", `P${i + 1}: ${r.name} / ${r.title} / ${r.basis}`, detail);
+        });
+      }
+      if (S.hp && S.hp.length > 1) {
+        let hp = E("section", "chart-panel", undefined, S.main);
+        E("h3", "", "HEALTH THROUGH THE LAST FIGHT", hp);
+        let c = d3.select(hp).append("svg").attr("viewBox", "0 0 1000 240"),
+          xs = d3
+            .scaleLinear()
+            .domain([0, S.hp.at(-1)[0]])
+            .range([50, 950]),
+          ys = d3.scaleLinear().domain([0, 100]).range([190, 20]);
+        c.append("g")
+          .attr("transform", "translate(50,0)")
+          .call(d3.axisLeft(ys).ticks(5))
+          .attr("color", "#aaa");
+        c.append("g")
+          .attr("transform", "translate(0,190)")
+          .call(
+            d3
+              .axisBottom(xs)
+              .ticks(Math.min(10, S.index))
+              .tickFormat(d3.format("d")),
+          )
+          .attr("color", "#aaa");
+        [0, 1].forEach((i) =>
+          c
+            .append("path")
+            .attr("data-record", S.pick[i].id)
+            .datum(S.hp)
+            .attr("fill", "none")
+            .attr("stroke", i === 0 ? "#ff9842" : "#46c9ef")
+            .attr("stroke-width", 3)
+            .attr(
+              "d",
+              d3
+                .line()
+                .x((d) => xs(d[0]))
+                .y((d) => ys((100 * d[i + 1]) / S.match.maxHp[i])),
+            ),
+        );
+        addReplayCursor(hp, c, xs, ys);
+        E(
+          "small",
+          "",
+          "P1 orange · P2 cyan · Horizontal: attack number · Vertical: percentage of own starting HP",
+          hp,
+        );
+      }
+    }
+    let rank = E("section", "chart-panel", undefined, S.main);
+    E(
+      "h3",
+      "",
+      S.mode === "Saga Power"
+        ? "HIGHEST POWER RECORDS"
+        : "HIGHEST ATTACK / " + S.mode.toUpperCase(),
+      rank,
+    );
+    [...pool()]
+      .sort((a, b) => metric(b) - metric(a))
+      .slice(0, 8)
+      .forEach((r, i) => {
+        let row = E("div", "rank-row", undefined, rank);
+        E("b", "", String(i + 1).padStart(2, "0"), row);
+        E("span", "", r.name + " / " + r.title + " / " + r.basis, row);
+        E("strong", "", fmt(metric(r)), row);
+      });
+    if (S.history.length) {
+      let history = E("section", "chart-panel", undefined, S.main);
+      E("h3", "", "SESSION MATCH HISTORY", history);
+      S.history.forEach((m) =>
+        E(
+          "p",
+          "",
+          m.mode +
+            " / " +
+            m.a +
+            " vs " +
+            m.b +
+            " → " +
+            m.winner +
+            " · " +
+            m.turns +
+            " attacks",
+          history,
+        ),
+      );
+    }
+    let archive = E("section", "chart-panel", undefined, S.main);
+    E("h3", "", "CHARACTER ARCHIVE / BASE-CHARACTER ARTWORK", archive);
+    let gallery = E("div", "archive-grid", undefined, archive);
+    S.profiles.forEach((p) => {
+      let b = button(
+        "",
+        () =>
+          showProfile({
+            name: p.name,
+            mode: "Profile",
+            title: p.race,
+            basis: "Character metadata only",
+          }),
+        gallery,
+        "archive-card",
+      );
+      portrait(p.name, b, "archive-art");
+      E("b", "", p.name, b);
+      E("small", "", p.race, b);
+    });
+    let note = E("section", "rules provenance", undefined, S.main);
+    E("h3", "", "DATA & SIMULATION NOTES", note);
+    E(
+      "p",
+      "",
+      "Sources: your uploaded dokkan_cards.csv, pettan_cards.csv, Dragon_Ball_Data_Set(1).csv and dragon_ball_z_characters.csv. The second saga CSV is byte-identical to the first and is not duplicated. Each battle system uses only its own source stats. Character profiles enrich artwork and background only; their Ki/maxKi strings are preserved and never mixed with card or saga values.",
+      note,
+    );
+    E(
+      "p",
+      "",
+      "Dokkan stats are arrays without supplied slot definitions. Each Base or EZA variant uses the final aligned HP/Attack/Defense slot and displays the slot number. Missing, nonnumeric and infinite combat stats are excluded. Passive, leader, link and transformation text is not interpreted as a numeric effect. No game-stat normalization or cross-source strength comparison is implied.",
+      note,
+    );
+    E(
+      "p",
+      "",
+      "Type cycle and damage coefficients are custom simulation rules. Artwork is downloaded from the image URLs supplied in the character CSV and bundled locally. Base-character art is matched only when an exact name or unambiguous name alias is available; composite cards may show a silhouette. Profile descriptions retain the supplied Spanish text. Dataset values are not verified canon.",
+      note,
+    );
+  }
+  async function boot() {
+    const payload = window.DRAGONBALL_DATA;
+    if (
+      !payload ||
+      !Array.isArray(payload.records) ||
+      !Array.isArray(payload.profiles)
+    )
+      throw Error(
+        "Battle data could not load. Upload src/data.js with the other site files.",
+      );
+    const [rows, profiles] = [payload.records, payload.profiles];
+    const asText = (v) => (v == null ? "" : String(v));
+    const textList = (v) => {
+      try {
+        const a = JSON.parse(v);
+        return Array.isArray(a) ? a.join(", ") : asText(v);
+      } catch {
+        return asText(v);
+      }
+    };
+    S.rows = rows
+      .map((r) => ({
+        id: asText(r.Record_ID),
+        mode: asText(r.Mode),
+        name: asText(r.Character),
+        title: asText(r.Title),
+        saga: asText(r.Title),
+        series: asText(r.Series),
+        rarity: asText(r.Rarity),
+        element: asText(r.Element),
+        power: Number(r.Power_Level),
+        hp: Number(r.HP),
+        atk: Number(r.Attack),
+        def: r.Has_Defense === "Yes" ? Number(r.Defense) : null,
+        superAttack: asText(r.Super_Attack),
+        passive: asText(r.Passive_Text),
+        categories: textList(r.Categories),
+        transforms: asText(r.Transforms_Into),
+        basis: asText(r.Stat_Basis),
+      }))
+      .filter(
+        (r) =>
+          modes.includes(r.mode) &&
+          (r.mode === "Saga Power"
+            ? Number.isFinite(r.power) && r.power > 0
+            : [r.hp, r.atk].every((v) => Number.isFinite(v) && v > 0) &&
+              (r.def === null || Number.isFinite(r.def))),
+      )
+      .sort((a, b) => Number(a.id) - Number(b.id));
+    S.profiles = profiles.map((p) => ({
+      name: asText(p.Name),
+      ki: asText(p.Ki_Raw),
+      maxKi: asText(p.Max_Ki_Raw),
+      race: asText(p.Race),
+      affiliation: asText(p.Affiliation),
+      description: asText(p.Description),
+      asset: asText(p.Asset),
+    }));
+    for (const mode of modes) pools.set(mode, []);
+    for (const row of S.rows) {
+      row.searchText = [row.name, row.title, row.categories, row.superAttack]
+        .join(" ")
+        .toLowerCase();
+      pools.get(row.mode).push(row);
+    }
+    delete window.DRAGONBALL_DATA;
+    if (!pool().length) throw Error("No valid records returned for Dokkan.");
+    S.loaded = new Date().toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    S.pick = defaults();
+    render();
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      if (S.expanded) {
+        toggleArena();
+        return;
+      }
+      hidePeek();
+    }
+    if (document.querySelector(".profile-modal")) return;
+    if (
+      e.code === "Space" &&
+      S.page === "battle" &&
+      !/INPUT|SELECT|BUTTON/.test(document.activeElement.tagName)
+    ) {
+      e.preventDefault();
+      if (!clock) startBattle();
+      else S.pause.click();
+    }
+  });
+  render();
+  document.addEventListener("DOMContentLoaded", () => boot().catch(error), {
+    once: true,
+  });
 })();
