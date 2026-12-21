@@ -226,7 +226,16 @@
       source.start(t);
       source.stop(t + length);
     };
-    if (kind === "win") {
+    if (kind === "slip") {
+      voice("noise", 4600, 680, .105, .27);
+    } else if (kind === "parry") {
+      voice("noise", 2200, 560, .075, .38);
+      voice("triangle", 410, 128, .093, .19);
+    } else if (kind === "landing") {
+      const ring = [130,310,235,85][S.stage];
+      voice("noise", ring*7, ring, .24, .38);
+      voice("sine", ring, 42, .18, .28);
+    } else if (kind === "win") {
       [392, 494, 587, 784].forEach((note, i) =>
         voice("triangle", note, note, 0.44, 0.31, i * 0.088),
       );
@@ -407,7 +416,7 @@
           : 0.035
       : 0;
     const raw = clock.time / duration;
-    const tail = 0.45 - hold + (knockout && canMove() ? 0.26 : 0);
+    const tail = 0.45 - hold + (knockout && canMove() ? 0.48 : 0);
     const t =
       raw <= 0.55
         ? raw
@@ -442,6 +451,11 @@
       if (final)
         S.banner.textContent = S.match.winner === null ? "DRAW" : "K.O.!";
       if (final) S.arena.classList.add("decided");
+    }
+    if (t >= .76 && !clock.landed && canMove() && S.speed <= 2 &&
+        (knockout || event.superHit || /Rush|Meteor/.test(event.move))) {
+      clock.landed = true;
+      cue("landing");
     }
     if (t >= 1) {
       if (final) {
@@ -564,10 +578,12 @@
         })
         .catch(() => {}); // Keep the original poses if optional art fails.
     }
-    import("./director.js?v=6")
+    import("./director.js?v=7")
       .then((module) => {
         if (arena.isConnected && !S.finished)
-          scene = module.director(arena, S.fighters, quality);
+          scene = module.director(arena, S.fighters, quality, beat => {
+            if (S.speed <= 2) cue(beat);
+          });
       })
       .catch(() => {
         if (arena.isConnected)
@@ -1137,7 +1153,7 @@
     try {
       const [, analysis] = await Promise.all([
         window.d3 || import("./d3.min.js"),
-        import("./analysis.js"),
+        import("./analysis.js?v=7"),
       ]);
       if (!page.isConnected) return;
       pending.remove();
@@ -1568,7 +1584,7 @@
   function stageScreen() {
     if (!navigator.connection?.saveData && !lowDevice) {
       // One small local module. No stage-specific images are prefetched.
-      import("./director.js?v=6").catch(() => {});
+      import("./director.js?v=7").catch(() => {});
     }
 
     E("h2", "screen-title", "SELECT STAGE", S.main);
@@ -2096,12 +2112,15 @@
     S.banner.textContent = winner === null ? "DRAW" : "K.O.!";
     S.result.textContent = "";
     S.result.classList.remove("hidden");
-    portrait(
-      winner === null ? S.pick[0] : S.pick[winner],
+    if (winner !== null) portrait(
+      S.pick[winner],
       S.result,
       "result-art",
     );
-    if (winner !== null) S.fighters[1 - winner].classList.add("defeated");
+    if (winner !== null) {
+      S.fighters[1 - winner].classList.add("defeated");
+      S.fighters[winner].classList.add("victorious");
+    }
     S.cut.classList.add("hidden");
     E(
       "small",

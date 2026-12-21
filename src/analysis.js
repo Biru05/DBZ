@@ -63,6 +63,11 @@ export function review(main, history, initial, stages, select, replay) {
             fmt(hp.at(-1)[winner + 1]) +
             " HP",
     );
+    const story = add("div", content, "", "match-story");
+    if (winner === null) {
+      add("strong", story, match.reason === "Turn limit" ? "Turn limit" : "Double knockout");
+      add("span", story, "Final HP · P1 " + fmt(hp.at(-1)[1]) + " / P2 " + fmt(hp.at(-1)[2]));
+    }
     add("div", content, "HP remaining (%)   /   Attack number", "axis-title");
     const key = add("div", content, "", "hp-key");
     pick.forEach((r, i) => {
@@ -105,6 +110,20 @@ export function review(main, history, initial, stages, select, replay) {
           row[2 - winner] / maxHp[1 - winner],
       );
       const lead = lastBehind + 1;
+      const move = events[lead - 1];
+      const loss = hp[lead - 1][2 - winner] - hp[lead][2 - winner];
+      const margin = hp.at(-1)[winner+1] / maxHp[winner];
+      const behind = hp.some(row => row[winner+1]/maxHp[winner] < row[2-winner]/maxHp[1-winner]);
+      add("strong", story, behind ? "Comeback" : margin <= .1 ? "Narrow win" : "Decisive lead");
+      const remaining = margin < .0001 ? "under 0.01" :
+        (100 * margin).toLocaleString("en-US", { maximumFractionDigits: 2 });
+      add("span", story, "On attack " + lead + ", P" + (winner + 1) + " used " +
+        move.move + " to take " + fmt(loss) + " HP from P" + (2 - winner) + ". " +
+        (lead === events.length ? "That ended the fight." : "P" + (winner + 1) +
+        " stayed ahead in HP percentage from then on.") + " P" + (winner + 1) +
+        " finished with " + remaining + "% HP.");
+      const jump = add("button", story, "Inspect #" + lead, "btn outline");
+      jump.onclick = () => { inspect(lead); input.focus(); };
       if (lead < events.length && !jumps.has(lead))
         jumps.set(lead, "Final HP% lead · " + lead);
     }

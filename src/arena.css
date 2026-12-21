@@ -1488,3 +1488,24 @@
  #app .move-caption {font-size:12px}
  #app .archive-search{font-size:16px}
 }
+
+/* Match verdict and keyboard-accessible lead change. */
+#app .match-story {
+  display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+  margin:12px 0 18px; padding:12px 16px;
+  border-inline-start:3px solid #ffd073;
+  background:linear-gradient(105deg,#bb762524,#68c7ff0d);
+  color:#eff5ff; font-size:14px; line-height:1.5;
+}
+#app .match-story strong {text-transform:uppercase;color:#ffda8d;letter-spacing:.07em}
+#app .match-story span {flex:1 1 260px;overflow-wrap:anywhere}
+#app .match-story button {min-height:40px;font-size:13px;padding:8px 14px}
+#app .result[data-winner=draw] {padding-inline:18px;text-align:center;--victor:#e2ecff;--win-glow:#6388cd45}
+@media (prefers-reduced-motion:no-preference) {
+  #app:not(.motion-off) .result:not(.hidden) .result-art {animation:champion-in .46s cubic-bezier(.17,.85,.27,1.13) both}
+  #app:not(.motion-off) .result:not(.hidden) .finisher {animation:verdict-in .32s .13s ease-out both}
+  #app:not(.motion-off) .complete .victorious {animation:champion-light .85s ease-out both}
+}
+@keyframes champion-in {from {opacity:0;translate:-25% 0} to {opacity:1;translate:0 0}}
+@keyframes verdict-in {from {opacity:0;translate:0 7px} to {opacity:1;translate:0 0}}
+@keyframes champion-light {from {filter:brightness(1.6)} to {filter:brightness(1)}}
