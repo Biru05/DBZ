@@ -449,6 +449,12 @@
   for (const [sheet, names] of Object.entries({
     allies: ["Gotenks","Android 18","Tenshinhan","Yamcha"],
     veterans: ["Bardock","Android 17","Master Roshi","Android 16"],
+    celestials: ["Kaio del norte (Kaito)", "Marcarita", "Android 15", "Zeno"],
+    frontiers: ["Janemba", "Bulma", "Chi-Chi", "Ginyu"],
+    invaders: ["Whis", "Raditz", "Android 13", "Zarbon"],
+    champions: ["Mr. Satan", "Android 19", "Kibito", "Dodoria"],
+    guardians: ["Nail", "Babidi", "Android 20 (Dr. Gero)", "Launch"],
+    cosmos: ["Toppo", "Dende", "Dyspo", "Android 14"],
     heroes: ["Piccolo", "Gohan", "Freezer", "Celula"],
     rivals: ["Bills", "Jiren", "Gogeta", "Vegetto"],
     legends: ["Krillin", "Trunks", "Majin Buu", "Broly"],
@@ -701,6 +707,11 @@
       .trim();
   }
   const aliases = {
+    hercule: "mr satan",
+    "dr gero": "android 20 dr gero",
+    "android 20": "android 20 dr gero",
+    "king kai": "kaio del norte kaito",
+    "captain ginyu": "ginyu",
     freezer: "frieza",
     freeza: "frieza",
     celula: "cell",
@@ -722,6 +733,11 @@
     const name = canon(r.name);
     let exact = S.profiles.find((p) => canon(p.name) === name);
     if (exact) return exact;
+    // Absorption cards list the absorbed fighter in parentheses.
+    if (/^majin buu \(/i.test(r.name))
+      return S.profiles.find(p=>p.name==="Majin Buu");
+    if (/^hercule \(/i.test(r.name))
+      return S.profiles.find(p=>p.name==="Mr. Satan");
     if (
       /\b(?:goku black|king vegeta|baby vegeta|goku jr|vegeta jr)\b/.test(name)
     )
@@ -1269,6 +1285,14 @@
     let strip = E("div", "section-heading", undefined, S.main);
     E("h2", "", "SELECT FIGHTERS", strip);
     E("span", "", "Picking for P" + (S.slot + 1), strip);
+    const only = button("Sprite sets", () => {
+      S.spritesOnly = !S.spritesOnly;
+      only.setAttribute("aria-pressed",String(S.spritesOnly));
+      S.limit=48;
+      drawCards();
+    },strip,"btn outline sprite-filter");
+    only.title = "Show only records mapped to a character sprite set";
+    only.setAttribute("aria-pressed",String(!!S.spritesOnly));
     strip.querySelector("span").setAttribute("aria-live", "polite");
     const filters = E("div", "filters", undefined, S.main);
     let search = E("input", "search", undefined, filters);
@@ -1372,6 +1396,7 @@
     return pool().filter(
       (r) =>
         (!S.savedOnly || saved.has(r.id)) &&
+        (!S.spritesOnly || hasSprites(r)) &&
         (S.series === "All series" || r.series === S.series) &&
         (S.saga === "All sagas" || r.title === S.saga) &&
         (S.rarity === "All rarities" || r.rarity === S.rarity) &&

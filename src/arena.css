@@ -1457,3 +1457,12 @@
 #app .is-paused .avatar g {transition:none}
 #app .battle-heading {flex-wrap:wrap;gap:4px 10px}
 #app .proxy-note {color:var(--sun);letter-spacing:.06em}
+#app .sprite-filter {margin-left:auto;padding:5px 10px;font-size:11px}
+#app .sprite-filter[aria-pressed=true] {background:#ffcf69;color:#171321}
+#app .section-heading span {order:3}
+@media(max-width:540px) {
+  #app .section-heading {gap:5px;flex-wrap:wrap}
+  #app .section-heading h2 {font-size:14px}
+  #app .sprite-filter {padding:4px 6px;font-size:10px}
+  #app .section-heading span {font-size:10px}
+}
