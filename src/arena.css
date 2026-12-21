@@ -1452,3 +1452,8 @@
 #app [data-motion] .golden.Vegeta {background-position-y:60%}
 .pose-strip {display:grid;grid-template-columns:repeat(4,1fr);max-width:420px;gap:3px}
 .pose-strip div {aspect-ratio:1;background-color:#060e1c88;border-radius:6px}
+.rig.posed .avatar {display:none}
+.avatar g {transition:transform 85ms ease-out}
+#app .is-paused .avatar g {transition:none}
+#app .battle-heading {flex-wrap:wrap;gap:4px 10px}
+#app .proxy-note {color:var(--sun);letter-spacing:.06em}

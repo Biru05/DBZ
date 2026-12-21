@@ -409,6 +409,7 @@ export function director(arena, fighters, quality) {
     shadows.forEach((shadow) => (shadow.hidden = true));
     trails.forEach((ghost) => (ghost.hidden = true));
     fighters.forEach((f) => {
+      f.querySelector("svg")?.poseAvatar?.("guard");
       f.style.transform = "";
       f.style.opacity = "";
       for (const attr of ["pose", "frame", "motion"]) delete f.dataset[attr];
@@ -603,6 +604,7 @@ export function director(arena, fighters, quality) {
             : "blast"
           : "guard";
       if (fighter.dataset.pose !== pose) fighter.dataset.pose = pose;
+      if (!fighter.classList.contains("posed")) fighter.firstElementChild.poseAvatar?.(p.motion || pose);
       const baseline = w * (i ? 0.71 : 0.29);
       p.x = (p.x - midpoint) * zoom + midpoint + shake + pan;
       p.y = floor - size * 0.63 - p.alt;

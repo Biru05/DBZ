@@ -546,7 +546,7 @@
         })
         .catch(() => {}); // Keep the original poses if optional art fails.
     }
-    import("./director.js?v=2")
+    import("./director.js?v=4")
       .then((module) => {
         if (arena.isConnected && !S.finished)
           scene = module.director(arena, S.fighters, quality);
@@ -692,37 +692,6 @@
       ground: "#535d62",
     },
   ];
-  const family = (n) =>
-    /gogeta/i.test(n)
-      ? "gogeta"
-      : /vegito|vegetto/i.test(n)
-        ? "vegito"
-        : /goku/i.test(n)
-          ? "goku"
-          : /vegeta/i.test(n)
-            ? "vegeta"
-            : /gohan/i.test(n)
-              ? "gohan"
-              : /trunks/i.test(n)
-                ? "trunks"
-                : /piccolo/i.test(n)
-                  ? "piccolo"
-                  : /freeza|frieza|cooler/i.test(n)
-                    ? "frieza"
-                    : /cell/i.test(n)
-                      ? "cell"
-                      : /buu|boo/i.test(n)
-                        ? "buu"
-                        : /krillin/i.test(n)
-                          ? "krillin"
-                          : /18/.test(n)
-                            ? "18"
-                            : /17/.test(n)
-                              ? "17"
-                              : /roshi/i.test(n)
-                                ? "roshi"
-                                : "other";
-
   function normalize(n) {
     return String(n)
       .normalize("NFD")
@@ -1557,7 +1526,7 @@
   function stageScreen() {
     if (!navigator.connection?.saveData && !lowDevice) {
       // One small local module. No stage-specific images are prefetched.
-      import("./director.js?v=2").catch(() => {});
+      import("./director.js?v=4").catch(() => {});
     }
 
     E("h2", "screen-title", "SELECT STAGE", S.main);
@@ -1622,214 +1591,71 @@
         E("div", "atmosphere", "", parent).setAttribute("aria-hidden", "true");
     }
   }
-  function fighter(parent, r, side) {
-    let prof = profileFor(r);
-    if (prof && prof.asset) {
-      let g = svgEl(
-        "g",
-        {
-          class: "combatant fighter" + side,
-          transform: `translate(${side === 0 ? 330 : 870},375) scale(${side === 0 ? 1 : -1},1)`,
-        },
-        parent,
-      );
-      svgEl(
-        "ellipse",
-        { cx: 0, cy: 15, rx: 85, ry: 17, fill: "#000", opacity: 0.35 },
-        g,
-      );
-      svgEl(
-        "ellipse",
-        {
-          class: "aura",
-          cx: 0,
-          cy: -110,
-          rx: 93,
-          ry: 160,
-          fill: side === 0 ? "#ffb019" : "#37dfff",
-          opacity: 0.2,
-        },
-        g,
-      );
-      svgEl(
-        "image",
-        {
-          href: golden(r) ? "assets/ss-" + prof.name + ".webp" : prof.asset,
-          x: -115,
-          y: -280,
-          width: 230,
-          height: 300,
-          preserveAspectRatio: "xMidYMax meet",
-        },
-        g,
-      );
-      return g;
+  function hasSprites(record) {
+    const name = profileFor(record)?.name;
+    return rosterPoses.has(name) || name === "Goku" || name === "Vegeta";
+  }
+
+  // Local joint angles, measured clockwise from the resting vertical.
+  // hip position, torso lean, rear/front thigh and shin, rear/front arm and elbow.
+  const stance = {
+    guard: [0,-92,8, 12,32,-49,40, -67,-63, 23,-145],
+    punch: [9,-82,22, 28,25,-67,48, -110,4, 52,-137],
+    blast: [-8,-88,11, 18,25,-58,40, -95,-10, -84,-24],
+    hurt: [-12,-91,-28, -20,36,-66,27, 28,-61, 85,-34],
+    launch: [-16,-56,39, 25,41,-85,66, 67,-61, -4,-44],
+    dash: [-21,-99,66, 61,28,-16,98, 57,-25, 32,-7],
+    rise: [0,-117,13, 0,29,-115,96, 42,-122, -64,-95],
+    block: [-6,-82,2, 9,46,-62,57, -57,-113, -51,-111],
+  };
+  function fighter(parent,r,side) {
+    const g = svgEl("g",{class:"avatar"},parent);
+    const hash = Array.from(r.name).reduce((h,c)=>(h*31+c.codePointAt(0))>>>0,0);
+    const hue = hash%360;
+    const shell = "hsl("+hue+" 68% 45%)", light="hsl("+hue+" 92% 72%)";
+    const dark="#11172b", gold=side?"#7aeaff":"#ffbe53";
+    const group=(p,x=0,y=0)=>svgEl("g",{transform:"translate("+x+" "+y+")"},p);
+    function plate(p,d,fill,stroke="#070c1b",width=3){
+      return svgEl("path",{d,fill,stroke,"stroke-width":width,"stroke-linejoin":"round"},p);
     }
-    let f = family(r.name),
-      color =
-        {
-          goku: "#ef6b22",
-          vegeta: "#234ac7",
-          gohan: "#7536aa",
-          trunks: "#526eae",
-          piccolo: "#7544b2",
-          frieza: "#f3f0ff",
-          cell: "#69b044",
-          buu: "#df6b98",
-          gogeta: "#e9aa25",
-          vegito: "#2445bb",
-        }[f] || "#c75929",
-      skin =
-        f === "piccolo"
-          ? "#71ab51"
-          : f === "frieza"
-            ? "#dac4ee"
-            : f === "cell"
-              ? "#78b54b"
-              : f === "buu"
-                ? "#ec9bb9"
-                : "#efba8d",
-      hair = /ssj|super saiyan/i.test(r.name) ? "#ffd74b" : "#151c28";
-    let g = svgEl(
-      "g",
-      {
-        class: "combatant fighter" + side,
-        transform: `translate(${side === 0 ? 330 : 870},375) scale(${side === 0 ? 1 : -1},1)`,
-      },
-      parent,
-    );
-    svgEl(
-      "ellipse",
-      { cx: 0, cy: 12, rx: 88, ry: 15, fill: "#000", opacity: 0.3 },
-      g,
-    );
-    svgEl(
-      "ellipse",
-      {
-        class: "aura",
-        cx: 0,
-        cy: -95,
-        rx: 85,
-        ry: 150,
-        fill: side === 0 ? "#ffb019" : "#37dfff",
-        opacity: 0.14,
-      },
-      g,
-    );
-    let body = svgEl("g", { class: "body" }, g);
-    svgEl(
-      "path",
-      {
-        d: "M-25 -83 L-51 -16 L-48 4 L-12 4 L3 -53 L27 0 L62 0 L55 -24 L28 -87Z",
-        fill: color,
-        stroke: "#172131",
-        "stroke-width": 5,
-      },
-      body,
-    );
-    svgEl(
-      "path",
-      {
-        d: "M-50 -17L-53 7 -12 7 -12 -12 M28 -16L28 6 66 6 59 -17",
-        fill: "#1b2e50",
-        stroke: "#172131",
-        "stroke-width": 5,
-      },
-      body,
-    );
-    svgEl(
-      "path",
-      {
-        d: "M-27 -162 Q0 -181 30 -156 L35 -84 Q0 -72 -35 -87Z",
-        fill: color,
-        stroke: "#172131",
-        "stroke-width": 5,
-      },
-      body,
-    );
-    svgEl(
-      "path",
-      {
-        d: "M-28 -154 L-53 -127 -30 -104 -17 -123 M26 -151 L54 -125 77 -146 88 -128 56 -101 14 -120",
-        fill: skin,
-        stroke: "#172131",
-        "stroke-width": 6,
-        "stroke-linejoin": "round",
-      },
-      body,
-    );
-    svgEl(
-      "path",
-      { d: "M-22 -162 L0 -125 22 -164 -2 -172Z", fill: "#152f63" },
-      body,
-    );
-    svgEl(
-      "path",
-      { d: "M-33 -87 H35", stroke: "#143b68", "stroke-width": 15 },
-      body,
-    );
-    svgEl(
-      "path",
-      {
-        d: "M-14 -170v-21h29v22",
-        fill: skin,
-        stroke: "#172131",
-        "stroke-width": 3,
-      },
-      body,
-    );
-    svgEl(
-      "path",
-      {
-        d: "M-28 -213 Q-30 -247 0 -249 Q32 -246 29 -212 L15 -183 -8 -181Z",
-        fill: skin,
-        stroke: "#172131",
-        "stroke-width": 4,
-      },
-      body,
-    );
-    if (!["frieza", "buu", "krillin", "roshi", "piccolo", "cell"].includes(f))
-      svgEl(
-        "path",
-        {
-          d: "M-28 -218L-49 -251 -21 -240 -31 -278 -5 -257 5 -290 19 -253 46 -270 32 -237 48 -234 22 -216 10 -238 -4 -216 -15 -232Z",
-          fill: hair,
-          stroke: "#152132",
-          "stroke-width": 4,
-        },
-        body,
-      );
-    else if (f === "piccolo" || f === "cell")
-      svgEl(
-        "path",
-        {
-          d: "M-27 -222L-33 -269 -6 -244 30 -270 28 -220Z",
-          fill: skin,
-          stroke: "#172131",
-          "stroke-width": 4,
-        },
-        body,
-      );
-    else if (f === "frieza")
-      svgEl(
-        "ellipse",
-        { cx: 0, cy: -234, rx: 19, ry: 15, fill: "#8545b4" },
-        body,
-      );
-    svgEl(
-      "path",
-      {
-        d: "M-20 -215L-5 -211 M8 -211L24 -218",
-        stroke: "#152132",
-        "stroke-width": 5,
-      },
-      body,
-    );
-    svgEl(
-      "path",
-      { d: "M-9 -195L9 -197", stroke: "#8d5147", "stroke-width": 3 },
-      body,
-    );
+    const hips=group(g);
+    function limb(p,x,y,leg,far) {
+      const upper=group(group(p,x,y));
+      const len=leg?57:45;
+      const base=far?"#27304a":shell;
+      plate(upper,leg?"M-15 -6 Q0 -19 17 -4 L13 44 5 61 -11 55Z":"M-13 -6 Q0 -18 14 -3 L12 36 0 51 -11 41Z",dark);
+      plate(upper,leg?"M-15 -5 L14 -5 13 27 1 44 -12 28Z":"M-17 8 L-12 -10 4 -15 18 -5 16 12 2 21Z",base);
+      plate(upper,"M-11 1 L12 0 9 6 -10 9Z",far?shell:light,"none");
+      const lower=group(group(upper,0,len));
+      plate(lower,leg?"M-13 -5 L2 -14 14 -4 9 40 25 48 26 54 -12 54 -10 38Z":"M-9 0 L7 -7 13 22 16 38 7 51 -6 51 -14 41 -11 28Z",dark);
+      plate(lower,leg?"M-13 -2 L2 -12 15 0 10 32 -10 37Z":"M-11 0 L9 -4 15 26 -13 29Z",base);
+      plate(lower,"M-10 3 L9 1 11 7 -9 11Z",gold,"none");
+      return [upper,lower];
+    }
+    const back=limb(hips,-12,0,true,true);
+    const front=limb(hips,13,0,true,false);
+    const trunk=group(hips);
+    const arm=limb(trunk,17,-64,false,true);
+    plate(trunk,"M-22 6 L-21 -31 -38 -68 -21 -83 16 -83 36 -72 27 -39 19 6Z",dark);
+    plate(trunk,"M-36 -67 L-17 -79 6 -66 24 -79 37 -66 24 -39 4 -29 -25 -43Z",shell);
+    plate(trunk,"M-28 -65 L6 -54 30 -66 20 -51 5 -42Z",light,"none");
+    plate(trunk,"M-24 -13 H22 V-1 L-22 3Z",gold);
+    const head=group(trunk,0,-101);
+    plate(head,"M-23 6 L-25 -16 -10 -29 12 -30 27 -14 28 5 15 24 -10 20Z",dark);
+    plate(head,"M-28 -1 L-24 -20 -6 -32 15 -30 29 -14 2 -9 -9 10Z",shell);
+    plate(head,"M-5 -6 L31 -12 23 1 8 5Z",gold);
+    plate(head,"M-23 -15 L-6 -28 13 -27 -7 -21Z","#fff9","none");
+    const near=limb(trunk,-21,-63,false,false);
+    const joints=[trunk,...back,...front,...arm,...near];
+    let previous;
+    parent.poseAvatar=(name)=>{
+      if(previous===name)return;
+      previous=name;
+      const [x,y,...angles]=stance[name];
+      hips.style.transform="translate("+x+"px,"+y+"px)";
+      joints.forEach((joint,i)=>joint.style.transform="rotate("+angles[i]+"deg)");
+    };
+    parent.poseAvatar("guard");
     return g;
   }
   // Choreography is applied after the engine has resolved every turn.
@@ -1962,6 +1788,10 @@
     );
     let arena = E("section", "battlefield", undefined, S.main);
     world(arena, S.stage);
+    if (!S.pick.every(hasSprites)) {
+      const slots = S.pick.flatMap((r,i)=>hasSprites(r)?[]:["P"+(i+1)]);
+      E("span","proxy-note",slots.join(" + ")+" · SHARED ARENA AVATAR",top);
+    }
     S.arena = arena;
     beginScene(arena);
     S.round = E("div", "turn-counter", "VS", arena);
