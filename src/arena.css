@@ -1466,3 +1466,25 @@
   #app .sprite-filter {padding:4px 6px;font-size:10px}
   #app .section-heading span {font-size:10px}
 }
+#app .archive-search {width:min(100%,340px);font-size:14px;padding:9px;margin:4px 8px 12px 0}
+#app .archive-total {color:#c0dcdf;font-size:13px}
+#app .archive-more {margin-top:12px}
+#app .archive-card[hidden],#app .archive-more[hidden] {display:none}
+.focus-shade {position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 58%,transparent 16%,#020511 88%)}
+#app .focus-shade:after {content:"";position:absolute;inset:0;border-block:12px solid black;opacity:0;transition:opacity .14s}
+#app .power-shot .focus-shade:after {opacity:1}
+#app .battle-controls :is(button,select),#app .opening-moves select {font-size:12px}
+#app .battle-heading {letter-spacing:.055em}
+@media(max-width:700px){
+ #app:not(.arena-expanded) .battle-controls {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:5px;margin:6px 0}
+ #app:not(.arena-expanded) .battle-controls :is(.btn,select,label){max-width:100%;min-width:0;font-size:11px;line-height:1.15;white-space:normal;padding:4px}
+ #app:not(.arena-expanded) .battle-controls button:last-child {grid-column:span 2}
+ #app .opening-moves {padding:6px 9px;gap:5px;margin:0}
+ #app .opening-moves label {gap:3px;font-size:12px}
+ #app .opening-moves small {display:none}
+ #app .battle-heading {margin:5px 0;font-size:11px}
+ #app .battle-heading>span:not(.proxy-note){display:none}
+ #app .health small {font-size:11px}
+ #app .move-caption {font-size:12px}
+ #app .archive-search{font-size:16px}
+}

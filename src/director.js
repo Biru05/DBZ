@@ -70,6 +70,12 @@ export function director(arena, fighters, quality) {
   const ctx = canvas.getContext("2d");
   const landscape = arena.querySelector(".landscape");
   let w, h, floor, size, level;
+  const builds = fighters.map(f=>f.dataset.build);
+  const shade = document.createElement("div");
+  shade.className = "focus-shade";
+  shade.setAttribute("aria-hidden","true");
+  arena.insertBefore(shade,canvas);
+  let lastEvent, lastTime, lastShade;
   let visible = true;
   const observer = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
@@ -77,6 +83,7 @@ export function director(arena, fighters, quality) {
   observer.observe(arena);
 
   function resize() {
+    lastEvent = null;
     w = arena.clientWidth;
     h = arena.clientHeight;
     floor = h * 0.85;
@@ -404,6 +411,10 @@ export function director(arena, fighters, quality) {
   });
 
   function reset() {
+    lastEvent=null;
+    shade.style.opacity="0";
+    lastShade=null;
+    arena.classList.remove("power-shot");
     ctx.clearRect(0, 0, w, h);
     landscape.style.transform = "";
     shadows.forEach((shadow) => (shadow.hidden = true));
@@ -422,7 +433,8 @@ export function director(arena, fighters, quality) {
     const before = warp && t < 0.26;
     const approach = ease(t, 0.015, 0.3);
     const style = (styles[actor] + Math.floor((e.turn - 1) / 2)) % 3;
-    const close = ease(t, style === 2 ? 0.29 : 0.225, 0.53);
+    const build=builds[actor];
+    const close = ease(t, build==="heavy" ? .31 : build==="quick" ? .18 : style === 2 ? .29 : .225, build==="quick" ? .455 : .53);
     const push = ease(t, 0.555, 0.76);
     const settle = ease(t, 0.72, 1);
     const recover = ease(t, 0.63, 1);
@@ -539,6 +551,31 @@ export function director(arena, fighters, quality) {
         else if (t >= 0.88 && t < 0.98) motion = "launch";
       }
     }
+    // Use the same playhead for flight, windup and recovery. Aerial pairs
+    // share elevation at contact, so damage still lands on the original beat.
+    if (!clash && !warp && e.technique!=="spirit") {
+      const air = build==="air" || (rush && e.turn%4===2);
+      if(air){
+        const flight=ease(t,attacking?.12:.25,.5)*(1-ease(t,.61,.91));
+        alt+=size*.15*flight;
+      }
+      if (attacking && rush) {
+        if(build==="heavy"){
+          const coil=Math.sin(Math.PI*ease(t,0,.34));
+          x-=facing*size*.14*coil;
+          tilt-=12*coil;
+          if(t<.26)motion="launch";
+        }else if(build==="quick"){
+          const feint=Math.sin(Math.PI*ease(t,.01,.22));
+          x+=facing*size*.27*feint;
+          if(t>.11 && t<.38)motion="dash";
+        }
+      }
+      if(!attacking && t>.72 && !final && (build==="heavy" || e.superHit)){
+        alt+=size*.12*Math.sin(Math.PI*ease(t,.73,.97));
+      }
+      alt=Math.min(alt,size*.31);
+    }
     const direction = before ? -facing : facing;
     return {
       x: Math.min(w - bounds, Math.max(bounds, x)),
@@ -555,6 +592,9 @@ export function director(arena, fighters, quality) {
   function frame(e, t, final, events) {
     if (!visible) return;
     if (quality() !== level) resize();
+    // The contact hold repeats the same frame until the clock releases it.
+    if(lastEvent===e && lastTime===t) return;
+    lastEvent=e; lastTime=t;
     if (currentEvents !== events) {
       currentEvents = events;
       routes = movementPlan(events);
@@ -569,8 +609,13 @@ export function director(arena, fighters, quality) {
     const after = ramp(t, 0.55, 0.98);
     const impact = t < 0.55 ? 0 : (1 - after) ** 4;
     const focus = ease(t, 0, 0.48) * (1 - ease(t, 0.57, 1));
+    const dramatic=level>0 && (final || e.superHit);
+    const letterbox=dramatic && t>.04 && t<.84;
+    if (arena.classList.contains("power-shot")!==letterbox)
+      arena.classList.toggle("power-shot",letterbox);
+    const pushIn = dramatic ? .063*ease(t,0,.28)*(1-ease(t,.31,.54)) : 0;
     const zoom = level
-      ? 1 + (rush ? 0.115 : 0.077) * focus + (final ? 0.064 : 0.025) * impact
+      ? 1 + pushIn + (rush ? 0.115 : 0.077) * focus + (final ? 0.064 : 0.025) * impact
       : 1;
     const shake = level ? Math.sin(t * 119) * impact * 6 : 0;
     const points = fighters.map((f, i) => footwork(route, i, e, t, final));
@@ -621,8 +666,8 @@ export function director(arena, fighters, quality) {
         "," +
         zoom +
         ")";
-      fighter.style.opacity = p.hidden ? "0" : "";
-      trail(i, p, t, route);
+      if ((fighter.style.opacity==="0")!==p.hidden) fighter.style.opacity = p.hidden ? "0" : "";
+      if(level || !trails[i].hidden) trail(i,p,t,route);
       const shadow = shadows[i];
       shadow.hidden = p.hidden;
       shadow.style.transform =
@@ -660,24 +705,9 @@ export function director(arena, fighters, quality) {
         ctx.fill();
       }
     }
-    if (level && (wave || final || rush)) {
-      // Darken the periphery at contact. The DOM HUD stays outside this pass.
-      const amount = 0.15 * focus + impact * (final ? 0.25 : 0.09);
-      const px = clash ? w * 0.5 : points[1 - actor].x;
-      const py = floor - size * 0.55;
-      const g = ctx.createRadialGradient(
-        px,
-        py,
-        size * 0.52,
-        px,
-        py,
-        Math.max(size, w * 0.62),
-      );
-      g.addColorStop(0, "#03091200");
-      g.addColorStop(1, "rgba(3,9,18," + amount + ")");
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, w, h);
-    }
+    // Composite a fixed vignette instead of rasterising a full canvas gradient.
+    const dim=level ? Math.round(20*((dramatic?.37:.14)*focus + .08*impact))/20 : 0;
+    if(lastShade!==dim){shade.style.opacity=String(dim);lastShade=dim;}
     const victim = points[1 - actor];
     const target = clash ? w * 0.5 : victim.x;
     const targetY = clash ? floor - size * 0.63 : victim.y;
@@ -762,6 +792,8 @@ export function director(arena, fighters, quality) {
     destroy() {
       bounds.disconnect();
       observer.disconnect();
+      shade.remove();
+      arena.classList.remove("power-shot");
       canvas.remove();
       shadows.forEach((shadow) => shadow.remove());
       trails.forEach((ghost) => ghost.remove());

@@ -233,6 +233,12 @@
     } else if (kind === "charge") {
       voice("triangle", 105, 700, 0.42, 0.27);
       voice("noise", 380, 2700, 0.36, 0.35);
+    } else if (kind === "bolt") {
+      voice("sine",920,105,.21,.26);
+      voice("noise",3400,1100,.13,.28);
+    } else if (kind === "heavy") {
+      voice("sine",115,34,.32,.7);
+      voice("noise",820,150,.24,.54);
     } else if (kind === "dash") voice("noise", 2800, 260, 0.23, 0.58);
     else if (kind === "hit" || kind === "super") {
       voice("noise", 3100, 170, 0.18, 0.69);
@@ -411,7 +417,7 @@
     if (!clock.cued) {
       clock.cued = true;
       if (S.speed < 4)
-        cue(event.superHit || event.technique === "spirit" ? "charge" : "dash");
+        cue(event.superHit || event.technique === "spirit" ? "charge" : /blast|wave/i.test(event.move) ? "bolt" : "dash");
       S.round.textContent = String(event.turn).padStart(2, "0");
       S.move.textContent = event.move.toUpperCase();
       if (
@@ -426,7 +432,10 @@
         S.cut.classList.remove("hidden");
       }
     }
-    if (t > (event.technique ? 0.16 : 0.32)) S.cut.classList.add("hidden");
+    if (!clock.cutDone && t > (event.technique ? 0.16 : 0.32)) {
+      clock.cutDone = true;
+      S.cut.classList.add("hidden");
+    }
     if (canMove()) scene?.frame(event, t, knockout, S.match.events);
     if (t >= 0.55 && S.index === clock.turn) {
       step(true);
@@ -496,6 +505,9 @@
         rig,
       );
       const name = profileFor(record)?.name;
+      rig.dataset.build = ["Broly","Jiren","Majin Buu","Android 16","Dodoria","Toppo"].includes(name) ? "heavy"
+        : ["Gotenks","Dyspo","Krillin","Trunks","Android 17","Vegeta"].includes(name) ? "quick"
+        : ["Bills","Whis","Freezer","Piccolo","Zeno","Marcarita"].includes(name) ? "air" : "balanced";
       // A repeatable movement style for every roster entry, including fallback art.
       const identity = name || record.name;
       rig.dataset.style =
@@ -552,7 +564,7 @@
         })
         .catch(() => {}); // Keep the original poses if optional art fails.
     }
-    import("./director.js?v=4")
+    import("./director.js?v=6")
       .then((module) => {
         if (arena.isConnected && !S.finished)
           scene = module.director(arena, S.fighters, quality);
@@ -585,7 +597,7 @@
   }
 
   function hitFeedback(e) {
-    cue(e.superHit || S.index === S.match.events.length ? "super" : "hit");
+    cue(e.superHit || S.index === S.match.events.length ? "super" : S.fighters[e.attacker]?.dataset.build==="heavy" ? "heavy" : "hit");
     if (!canMove()) return;
     const targets = e.attacker === 2 ? [0, 1] : [1 - e.attacker];
     for (const i of targets) {
@@ -733,6 +745,9 @@
     const name = canon(r.name);
     let exact = S.profiles.find((p) => canon(p.name) === name);
     if (exact) return exact;
+    // A single portrait is misleading for teams and lookalikes.
+    const subject = r.name.replace(/\([^)]*\)/g, " ");
+    if (/&|\/|\band\b/i.test(subject) || /^(?:cell jrs?|baby (?:gohan|trunks|janemba)|clone|duplicate)\b/.test(name)) return null;
     // Absorption cards list the absorbed fighter in parentheses.
     if (/^majin buu \(/i.test(r.name))
       return S.profiles.find(p=>p.name==="Majin Buu");
@@ -846,6 +861,8 @@
         frame.style.backgroundPosition = (i%4)*100/3+"% "+(pack ? row*100/3 : (row+2*Number(move))*20)+"%";
       }
     }
+    if (p && !golden(r) && canon(p.name)!==canon(r.name))
+      E("p","proxy-note","Uses the base artwork for "+p.name+". Stats belong to the selected record.",box);
     const moves = fighterTechniques(r);
     if (moves) {
       E("h3", "", "ARENA TECHNIQUES", box);
@@ -1551,7 +1568,7 @@
   function stageScreen() {
     if (!navigator.connection?.saveData && !lowDevice) {
       // One small local module. No stage-specific images are prefetched.
-      import("./director.js?v=4").catch(() => {});
+      import("./director.js?v=6").catch(() => {});
     }
 
     E("h2", "screen-title", "SELECT STAGE", S.main);
@@ -1817,6 +1834,11 @@
       const slots = S.pick.flatMap((r,i)=>hasSprites(r)?[]:["P"+(i+1)]);
       E("span","proxy-note",slots.join(" + ")+" · SHARED ARENA AVATAR",top);
     }
+    const baseArt = S.pick.flatMap((r,i) => {
+      const p = profileFor(r);
+      return p && !golden(r) && canon(p.name)!==canon(r.name) ? ["P"+(i+1)] : [];
+    });
+    if (baseArt.length) E("span","proxy-note",baseArt.join(" + ")+" · BASE ART",top);
     S.arena = arena;
     beginScene(arena);
     S.round = E("div", "turn-counter", "VS", arena);
@@ -2304,7 +2326,29 @@
       });
     let archive = E("section", "chart-panel", undefined, S.main);
     E("h3", "", "CHARACTER ARCHIVE / BASE-CHARACTER ARTWORK", archive);
+    const lookup = E("input","archive-search","",archive);
+    lookup.type = "search";
+    lookup.placeholder = "Search profiles by name or race";
+    lookup.setAttribute("aria-label",lookup.placeholder);
+    const total = E("span","archive-total","",archive);
+    total.setAttribute("aria-live","polite");
     let gallery = E("div", "archive-grid", undefined, archive);
+    const more = button("Show all",()=>{expanded=!expanded;filterArchive()},archive,"btn outline archive-more");
+    let expanded=false;
+    function filterArchive(){
+      const term=normalize(lookup.value);
+      let count=0;
+      S.profiles.forEach((p,i)=>{
+        const hit=normalize(p.name+" "+canon(p.name)+" "+p.race).includes(term);
+        if(hit) count++;
+        gallery.children[i].hidden=!hit || (!expanded && count>8);
+      });
+      total.textContent=(expanded?count:Math.min(8,count))+" of "+count+" profiles";
+      more.hidden=count<=8;
+      more.textContent=expanded?"Show fewer":"Show all "+count;
+      more.setAttribute("aria-expanded",String(expanded));
+    }
+    lookup.oninput=()=>{expanded=false;filterArchive()};
     S.profiles.forEach((p) => {
       let b = button(
         "",
@@ -2322,6 +2366,7 @@
       E("b", "", p.name, b);
       E("small", "", p.race, b);
     });
+    filterArchive();
     let note = E("section", "rules provenance", undefined, S.main);
     E("h3", "", "DATA & SIMULATION NOTES", note);
     E(
