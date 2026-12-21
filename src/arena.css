@@ -1431,3 +1431,24 @@
     font-size: 11px;
   }
 }
+/* Each travel atlas mirrors the base row order. */
+#app .mobile-rig[data-motion] .pose {
+  background-image: var(--travel) !important;
+  scale: 1;
+}
+#app .mobile-rig[data-motion=launch] .pose {background-position-x:0}
+#app .mobile-rig[data-motion=dash] .pose {background-position-x:33.3333%}
+#app .mobile-rig[data-motion=rise] .pose {background-position-x:66.6667%}
+#app .mobile-rig[data-motion=block] .pose {background-position-x:100%}
+#app .golden {
+  background-image:url("../assets/gold.webp");
+  background-size:400% 600%;
+  background-position-y:0;
+}
+#app .golden.Vegeta {background-position-y:20%}
+#app [data-frame] .golden {background-position-y:80%}
+#app [data-frame] .golden.Vegeta {background-position-y:100%}
+#app [data-motion] .golden {background-position-y:40%}
+#app [data-motion] .golden.Vegeta {background-position-y:60%}
+.pose-strip {display:grid;grid-template-columns:repeat(4,1fr);max-width:420px;gap:3px}
+.pose-strip div {aspect-ratio:1;background-color:#060e1c88;border-radius:6px}

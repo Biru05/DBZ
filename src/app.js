@@ -447,18 +447,31 @@
   // The row order matches each four-column atlas. Load only sheets used in this match.
   const rosterPoses = new Map();
   for (const [sheet, names] of Object.entries({
+    allies: ["Gotenks","Android 18","Tenshinhan","Yamcha"],
+    veterans: ["Bardock","Android 17","Master Roshi","Android 16"],
     heroes: ["Piccolo", "Gohan", "Freezer", "Celula"],
     rivals: ["Bills", "Jiren", "Gogeta", "Vegetto"],
     legends: ["Krillin", "Trunks", "Majin Buu", "Broly"],
   }))
     names.forEach((name, row) => rosterPoses.set(name, { sheet, row }));
 
+  function golden(r) {
+    return /^(super saiyan (goku|vegeta)( \(angel\))?|(goku|vegeta) \((mssj|ssj)\))$/i.test(r.name);
+  }
   function beginScene(arena) {
     const group = E("div", "cast", undefined, arena);
     const sheets = new Map();
+    function decode(src) {
+      if (!sheets.has(src)) {
+        const image = new Image();
+        image.src = src;
+        sheets.set(src,image.decode());
+      }
+      return sheets.get(src);
+    }
     const poses = new Image();
     poses.decoding = "async";
-    if (S.pick.some((r) => ["Goku", "Vegeta"].includes(profileFor(r)?.name))) {
+    if (S.pick.some((r) => !golden(r) && ["Goku", "Vegeta"].includes(profileFor(r)?.name))) {
       poses.src = "assets/poses.webp";
       const mobility = new Image();
       mobility.src = "assets/mobility.webp";
@@ -481,7 +494,14 @@
       const identity = name || record.name;
       rig.dataset.style =
         [...identity].reduce((n, c) => n + c.charCodeAt(0), 0) % 3;
-      if (name === "Goku" || name === "Vegeta") {
+      if (golden(record)) {
+        decode("assets/gold.webp").then(() => {
+          if (!rig.isConnected) return;
+          E("div","pose golden " + name,undefined,rig).setAttribute("aria-hidden","true");
+          rig.classList.add("posed");
+          arena.classList.add("mobility-ready","techniques-ready");
+        }).catch(()=>{});
+      } else if (name === "Goku" || name === "Vegeta") {
         poses
           .decode()
           .then(() => {
@@ -495,13 +515,13 @@
       const entry = rosterPoses.get(name);
       if (entry) {
         const src = "assets/" + entry.sheet + ".webp";
-        if (!sheets.has(src)) {
-          const sheet = new Image();
-          sheet.src = src;
-          sheets.set(src, sheet.decode());
-        }
-        sheets
-          .get(src)
+        const travel = "assets/" + entry.sheet + "-run.webp";
+        decode(travel).then(() => {
+          if (!rig.isConnected) return;
+          rig.style.setProperty("--travel","url(" + new URL(travel,document.baseURI).href + ")");
+          rig.classList.add("mobile-rig");
+        }).catch(()=>{});
+        decode(src)
           .then(() => {
             if (!rig.isConnected) return;
             const pose = E("div", "pose roster-pose", undefined, rig);
@@ -516,7 +536,7 @@
       sprite.setAttribute("transform", i ? "scale(-1 1)" : "");
       return rig;
     });
-    if (S.match.events.some((e) => e.technique)) {
+    if (S.match.events.some((e) => e.technique && !golden(S.pick[e.attacker]))) {
       const art = new Image();
       art.src = "assets/techniques.webp";
       art
@@ -754,12 +774,17 @@
         const thumb = E("span", cls + " thumb", undefined, parent);
         thumb.style.backgroundPosition =
           ((id % 8) * 100) / 7 + "% " + (Math.floor(id / 8) * 100) / 7 + "%";
+        if (golden(r)) {
+          thumb.style.backgroundImage = "url(assets/ss-"+prof.name+".webp)";
+          thumb.style.backgroundPosition = "center top";
+          thumb.style.backgroundSize = "contain";
+        }
         thumb.setAttribute("aria-hidden", "true");
         return thumb;
       }
       const img = E("img", cls, undefined, parent);
-      img.src = prof.asset;
-      img.alt = prof.name + " base-character artwork";
+      img.src = golden(r) ? "assets/ss-" + prof.name + ".webp" : prof.asset;
+      img.alt = golden(r) ? r.name : prof.name + " base-character artwork";
       img.decoding = "async";
       img.loading = cls === "hero-portrait" ? "eager" : "lazy";
       img.onerror = () => {
@@ -821,6 +846,20 @@
           : `HP ${r.hp.toLocaleString()} · Attack ${r.atk.toLocaleString()} · Defense ${r.def === null ? "not supplied" : r.def.toLocaleString()} · Type ${r.element || "—"}`,
         box,
       );
+    }
+    if (rosterPoses.has(p?.name) || golden(r)) {
+      E("h3","","BATTLE POSES",box);
+      const strip = E("div","pose-strip","",box);
+      const pack = rosterPoses.get(p.name);
+      const row = pack ? pack.row : Number(p.name==="Vegeta");
+      for (let i=0;i<8;i++) {
+        const frame = E("div","","",strip);
+        const move = i>=4;
+        frame.title = ["Guard","Punch","Blast","Recoil","Launch","Dash","Rise","Block"][i];
+        frame.style.backgroundImage = "url(assets/" + (pack ? pack.sheet+(move?"-run":"") : "gold") + ".webp)";
+        frame.style.backgroundSize = pack ? "400% 400%" : "400% 600%";
+        frame.style.backgroundPosition = (i%4)*100/3+"% "+(pack ? row*100/3 : (row+2*Number(move))*20)+"%";
+      }
     }
     const moves = fighterTechniques(r);
     if (moves) {
@@ -1371,7 +1410,7 @@
           (S.variant === "EZA only"
             ? r.basis.startsWith("EZA")
             : r.basis.startsWith("Base"))) &&
-        r.searchText.includes(S.search.toLowerCase()),
+        r.searchText.includes(S.search.toLowerCase().replace(/android #/g,"android ")),
     );
   }
   function drawCards() {
@@ -1615,7 +1654,7 @@
       svgEl(
         "image",
         {
-          href: prof.asset,
+          href: golden(r) ? "assets/ss-" + prof.name + ".webp" : prof.asset,
           x: -115,
           y: -280,
           width: 230,
@@ -2511,7 +2550,7 @@
     for (const row of S.rows) {
       row.searchText = [row.name, row.title, row.categories, row.superAttack]
         .join(" ")
-        .toLowerCase();
+        .toLowerCase().replace(/android #/g,"android ");
       pools.get(row.mode).push(row);
     }
     delete window.DRAGONBALL_DATA;
