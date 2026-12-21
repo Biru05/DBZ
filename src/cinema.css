@@ -875,19 +875,19 @@
 }
 
 /* Locomotion overrides attack poses only during takeoff, travel and recovery. */
-.mobility-ready .rig[data-motion] .pose {
+.mobility-ready .rig:not(.roster-rig)[data-motion] .pose {
   background-image: url("../assets/mobility.webp");
 }
-.mobility-ready .rig[data-motion="launch"] .pose {
+.mobility-ready .rig:not(.roster-rig)[data-motion="launch"] .pose {
   background-position-x: 0;
 }
-.mobility-ready .rig[data-motion="dash"] .pose {
+.mobility-ready .rig:not(.roster-rig)[data-motion="dash"] .pose {
   background-position-x: 33.3333%;
 }
-.mobility-ready .rig[data-motion="rise"] .pose {
+.mobility-ready .rig:not(.roster-rig)[data-motion="rise"] .pose {
   background-position-x: 66.6667%;
 }
-.mobility-ready .rig[data-motion="block"] .pose {
+.mobility-ready .rig:not(.roster-rig)[data-motion="block"] .pose {
   background-position-x: 100%;
 }
 .contact-shadow {
@@ -932,4 +932,54 @@
     content: attr(data-short);
     font-size: 13px;
   }
+}
+
+.rig .roster-pose {
+  background-size: 400% 400%;
+}
+.rig.roster-rig[data-motion="dash"] .pose {
+  background-position-x: 33.3333%;
+}
+.rig.roster-rig[data-motion="block"] .pose,
+.rig.roster-rig[data-motion="launch"] .pose,
+.rig.roster-rig[data-motion="rise"] .pose {
+  background-position-x: 0;
+}
+
+/* Local weight shifts layer over the director's world-space trajectories. */
+.fight-running .rig:not(.posed) svg :is(image, .body),
+.fight-running .roster-rig .pose {
+  transform-box: fill-box;
+  transform-origin: 50% 95%;
+  transition:
+    rotate 85ms ease-out,
+    scale 85ms ease-out;
+  animation: none;
+}
+.fight-running .rig:not(.posed)[data-pose="punch"] svg :is(image, .body) {
+  rotate: 19deg;
+}
+.fight-running .rig:not(.posed)[data-pose="blast"] svg :is(image, .body) {
+  rotate: -9deg;
+}
+.fight-running .rig:not(.posed)[data-pose="hurt"] svg :is(image, .body) {
+  rotate: -18deg;
+}
+.fight-running .rig:not(.posed)[data-motion="dash"] svg :is(image, .body) {
+  rotate: 24deg;
+}
+.fight-running
+  .rig[data-motion="launch"]
+  :is(.roster-pose, svg image, svg .body) {
+  scale: 1.04 0.79;
+}
+.fight-running
+  .rig[data-motion="block"]
+  :is(.roster-pose, svg image, svg .body) {
+  scale: 0.96 0.91;
+}
+.fight-running
+  .rig[data-motion="rise"]
+  :is(.roster-pose, svg image, svg .body) {
+  scale: 0.95 1.04;
 }

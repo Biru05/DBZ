@@ -291,8 +291,18 @@
     frameId = requestAnimationFrame(tick);
   }
 
+  // The row order matches each four-column atlas. Load only sheets used in this match.
+  const rosterPoses = new Map();
+  for (const [sheet, names] of Object.entries({
+    heroes: ["Piccolo", "Gohan", "Freezer", "Celula"],
+    rivals: ["Bills", "Jiren", "Gogeta", "Vegetto"],
+    legends: ["Krillin", "Trunks", "Majin Buu", "Broly"],
+  }))
+    names.forEach((name, row) => rosterPoses.set(name, { sheet, row }));
+
   function beginScene(arena) {
     const group = E("div", "cast", undefined, arena);
+    const sheets = new Map();
     const poses = new Image();
     poses.decoding = "async";
     if (S.pick.some((r) => ["Goku", "Vegeta"].includes(profileFor(r)?.name))) {
@@ -324,6 +334,26 @@
             rig.classList.add("posed");
           })
           .catch(() => {}); // The base image remains visible if decoding fails.
+      }
+      const entry = rosterPoses.get(name);
+      if (entry) {
+        const src = "assets/" + entry.sheet + ".webp";
+        if (!sheets.has(src)) {
+          const sheet = new Image();
+          sheet.src = src;
+          sheets.set(src, sheet.decode());
+        }
+        sheets
+          .get(src)
+          .then(() => {
+            if (!rig.isConnected) return;
+            const pose = E("div", "pose roster-pose", undefined, rig);
+            pose.setAttribute("aria-hidden", "true");
+            pose.style.backgroundImage = "url(" + src + ")";
+            pose.style.backgroundPositionY = (entry.row * 100) / 3 + "%";
+            rig.classList.add("posed", "roster-rig");
+          })
+          .catch(() => {}); // Keep the base artwork on decode failure.
       }
       const sprite = fighter(art, record, i);
       sprite.setAttribute("transform", i ? "scale(-1 1)" : "");
