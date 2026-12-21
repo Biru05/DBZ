@@ -33,6 +33,35 @@ function specialPose(kind, t) {
   if (t < 0.29) return chargeFrames[kind];
 }
 
+// A turn begins exactly where the previous exchange settled. Positions are
+// relative to the stage, so expanding the arena never invalidates the route.
+const mix = (a, b, p) => a + (b - a) * p;
+function ease(t, a, b) {
+  const p = ramp(t, a, b);
+  return p * p * (3 - 2 * p);
+}
+function movementPlan(events) {
+  let start = [0.29, 0.71];
+  return events.map((event, index) => {
+    const clash = event.attacker === 2;
+    const actor = clash ? 0 : event.attacker;
+    const warp = event.technique === "warp";
+    const rush = event.technique
+      ? ["victory", "kaioken", "dragon"].includes(event.technique)
+      : !event.superHit && !clash && /Rush|Meteor/.test(event.move);
+    const dir = Math.sign(start[1 - actor] - start[actor]) * (warp ? -1 : 1);
+    const gap = clash ? 0.46 : rush ? 0.37 : [0.52, 0.41, 0.47][index % 3];
+    const center =
+      0.5 + dir * (clash ? 0 : rush ? 0.082 : index % 2 ? 0.049 : -0.055);
+    const end = [];
+    end[actor] = center - (dir * gap) / 2;
+    end[1 - actor] = center + (dir * gap) / 2;
+    const turn = { start, end, actor, dir, warp, rush, clash };
+    start = end;
+    return turn;
+  });
+}
+
 export function director(arena, fighters, quality) {
   const canvas = document.createElement("canvas");
   canvas.className = "impact-layer";
@@ -51,7 +80,7 @@ export function director(arena, fighters, quality) {
     w = arena.clientWidth;
     h = arena.clientHeight;
     floor = h * 0.85;
-    size = Math.min(h * 0.56, w * 0.455);
+    size = Math.min(h * 0.48, w * 0.405);
     level = quality();
     if (!level) landscape.style.transform = "";
     const ratio = Math.min(
@@ -177,7 +206,7 @@ export function director(arena, fighters, quality) {
     if (kind === "spirit" || kind === "bang") {
       const spirit = kind === "spirit";
       const start = spirit ? x + dir * size * 0.04 : hand;
-      const startY = spirit ? floor - size * 1.045 : y;
+      const startY = spirit ? floor - size * 1.075 : y;
       const cx = start + (target - start) * strike;
       const cy = startY + (y - startY) * strike;
       const radius = Math.max(1, scale * (spirit ? 0.195 : 0.145) * charge);
@@ -279,7 +308,7 @@ export function director(arena, fighters, quality) {
       const radius = Math.max(1, size * charge * (twoHands ? 0.22 : 0.28));
       glow(
         x + dir * size * offset,
-        kind === "kame" ? floor - size * 0.42 : y,
+        kind === "kame" ? y + size * 0.21 : y,
         radius,
         color,
       );
@@ -316,160 +345,310 @@ export function director(arena, fighters, quality) {
     if (kind === "impact") streaks(tip, y, scale * 0.55, color, t);
   }
 
+  let currentEvents, routes;
+  const marks = fighters.map(() => ({ left: 0, top: 0 }));
+  const shadows = fighters.map(() => {
+    const shadow = document.createElement("div");
+    shadow.className = "contact-shadow";
+    shadow.hidden = true;
+    shadow.setAttribute("aria-hidden", "true");
+    arena.querySelector(".cast").prepend(shadow);
+    return shadow;
+  });
+
   function reset() {
     ctx.clearRect(0, 0, w, h);
     landscape.style.transform = "";
+    shadows.forEach((shadow) => (shadow.hidden = true));
     fighters.forEach((f) => {
       f.style.transform = "";
-      f.removeAttribute("data-pose");
-      f.removeAttribute("data-frame");
+      f.style.opacity = "";
+      for (const attr of ["pose", "frame", "motion"]) delete f.dataset[attr];
     });
   }
+  function footwork(route, i, e, t, final) {
+    const { actor, dir, start, end, warp, rush, clash } = route;
+    const attacking = i === actor || clash;
+    const facing = i === actor ? dir : -dir;
+    const before = warp && t < 0.26;
+    const approach = ease(t, 0.015, 0.3);
+    const close = ease(t, 0.24, 0.53);
+    const push = ease(t, 0.555, 0.76);
+    const settle = ease(t, 0.72, 1);
+    const recover = ease(t, 0.63, 1);
+    const lift = Math.sin(Math.PI * ease(t, 0.07, 0.54));
+    const knockback = Math.sin(Math.PI * ease(t, 0.55, 0.96));
+    const stagger = Math.sin(Math.PI * ease(t, 0.54, 0.81));
+    const bounds = Math.max(0.13 * w, size * 0.46);
+    const exchange = warp
+      ? 0.5
+      : rush
+        ? e.turn % 3 === 1
+          ? 0.68
+          : 0.59
+        : 0.69 + 0.045 * Math.cos(e.turn * 2);
+    const enemy = w * (dir === 1 ? exchange : 1 - exchange);
+    const distance = rush
+      ? size * 0.49
+      : warp
+        ? Math.min(w * 0.285, size * 0.87)
+        : w * 0.44;
+    const contact = clash
+      ? w * (0.5 - facing * 0.205)
+      : attacking
+        ? enemy - dir * distance
+        : enemy;
+    const from = w * start[i],
+      to = w * end[i];
+    const windup = from - facing * Math.min(size * 0.2, w * 0.045);
+    let x,
+      alt = 0,
+      tilt = 0,
+      motion;
+    if (attacking) {
+      if (warp) {
+        x = before ? mix(from, from + dir * 0.04 * w, approach) : contact;
+        alt = 0.17 * size * lift;
+      } else if (rush) {
+        x = mix(mix(from, windup, approach), contact, close);
+        alt =
+          size *
+          lift *
+          (e.technique === "dragon" || e.turn % 2 === 0 ? 0.235 : 0.13);
+        tilt = 8 * lift;
+        if (t < 0.17) motion = "launch";
+        else if (t < 0.41) motion = "dash";
+      } else {
+        // Retreat to firing range or bound forward to take the high ground.
+        x = mix(from, contact, ease(t, 0, 0.445));
+        const flight =
+          e.technique === "spirit" ? 0 : e.turn % 3 === 0 ? 0.205 : 0.13;
+        alt = size * flight * Math.sin(Math.PI * ease(t, 0, 0.79));
+        if (e.technique === "spirit")
+          alt = -0.075 * size * approach * (1 - close);
+        if (t < 0.096 && e.technique !== "spirit") motion = "rise";
+      }
+      if (!clash) {
+        const rebound = contact - facing * Math.min(0.09 * w, 0.34 * size);
+        x = mix(mix(x, rebound, push), to, settle);
+        alt += size * (rush ? 0.17 : 0.1) * Math.sin(Math.PI * recover);
+        if (t > 0.69 && t < 0.89) motion = "rise";
+        else if (t >= 0.89 && t < 0.97) motion = "launch";
+      }
+    } else {
+      // Read the attack, shift range, then brace. The hit still lands at .55.
+      const feint =
+        from + (warp ? dir : facing) * Math.min(size * 0.36, w * 0.075);
+      x = mix(
+        mix(from, feint, ease(t, 0, 0.18)),
+        contact,
+        ease(t, 0.15, warp ? 0.32 : 0.5),
+      );
+      alt =
+        size * (rush ? 0.12 : 0.19) * Math.sin(Math.PI * ease(t, 0.02, 0.485));
+      if (t < 0.18) motion = "dash";
+      else if (t < 0.355) motion = "rise";
+      else if (t < 0.55) motion = "block";
+    }
+    if ((!attacking || clash) && t >= 0.55) {
+      const expelled = contact - facing * Math.min(w * 0.18, size * 0.78);
+      x = mix(contact, expelled, push);
+      alt = size * (e.superHit || final ? 0.235 : 0.155) * knockback;
+      tilt = -26 * stagger;
+      if (final) {
+        tilt -= 65 * settle;
+        alt -= size * 0.07 * settle;
+      } else {
+        x = mix(x, to, settle);
+        if (t > 0.77 && t < 0.88) motion = "rise";
+        else if (t >= 0.88 && t < 0.98) motion = "launch";
+      }
+    }
+    const direction = before ? -facing : facing;
+    return {
+      x: Math.min(w - bounds, Math.max(bounds, x)),
+      alt,
+      tilt: tilt * facing,
+      dir: direction,
+      motion,
+      hurt: (!attacking || clash) && t >= 0.55 && (t < 0.77 || final),
+      hidden: attacking && warp && t > 0.175 && before,
+      attacking,
+    };
+  }
 
-  function frame(e, t, final) {
+  function frame(e, t, final, events) {
     if (!visible) return;
     if (quality() !== level) resize();
-    ctx.clearRect(0, 0, w, h);
-    const clash = e.attacker === 2;
-    const sign = e.attacker === 1 ? -1 : 1;
+    if (currentEvents !== events) {
+      currentEvents = events;
+      routes = movementPlan(events);
+    }
+    const route = routes[e.turn - 1];
+    const { actor, clash, rush, warp } = route;
     const kind = e.technique;
-    const color = palette[kind] || colors[e.attacker] || "#ffe6a3";
-    const rush = kind
-      ? kind === "kaioken" || kind === "victory" || kind === "dragon"
-      : !clash && !e.superHit && /Rush|Meteor/.test(e.move);
     const wave = e.superHit || e.move === "Energy wave" || (kind && !rush);
+    const color = palette[kind] || colors[e.attacker] || "#ffe6a3";
     const charge = ramp(t, 0, 0.29);
     const strike = ramp(t, 0.29, 0.55) ** 2;
     const after = ramp(t, 0.55, 0.98);
-    const recover = 1 - ramp(t, 0.68, 1) ** 0.65;
-    const recoil = Math.sin(Math.PI * Math.sqrt(after));
-    const strength = Math.min(1.35, size / 270) * (wave ? 1.25 : 1);
     const impact = t < 0.55 ? 0 : (1 - after) ** 4;
-    const zoom = level ? 1 + (wave ? 0.105 : 0.055) * charge * recover : 1;
-    const shake = level ? Math.sin(t * 119) * impact * 7 : 0;
-    const target = w * (clash ? 0.5 : 0.5 + 0.21 * sign);
-    const focus = (target - w * 0.5) * strike;
-    const y = floor - size * 0.63;
-    const center = w / 2 + focus;
+    const zoom = level ? 1 + (wave ? 0.065 : 0.048) * Math.sin(Math.PI * t) : 1;
+    const shake = level ? Math.sin(t * 119) * impact * 6 : 0;
+    const points = fighters.map((f, i) => footwork(route, i, e, t, final));
+    const midpoint = (points[0].x + points[1].x) * 0.5;
     if (level)
       landscape.style.transform =
         "translate3d(" +
-        (shake * 0.45 - focus * (zoom - 1) * 0.5) +
+        ((w * 0.5 - midpoint) * (zoom - 1) + shake * 0.5) +
         "px,0,0) scale(" +
         zoom +
         ")";
-    for (let i = 0; i < 2; i++) {
-      const dir = i ? -1 : 1;
-      const attack = clash || i === e.attacker;
-      const warp = attack && kind === "warp";
-      const entry = attack
-        ? (warp ? (t < 0.265 ? 0 : 1) : strike) * recover
-        : 0;
-      const special = attack && kind ? specialPose(kind, t) : undefined;
+    ctx.clearRect(0, 0, w, h);
+    for (const [i, p] of points.entries()) {
       const fighter = fighters[i];
+      const special = p.attacking && kind ? specialPose(kind, t) : undefined;
       if (special === undefined) {
-        if (fighter.hasAttribute("data-frame"))
-          fighter.removeAttribute("data-frame");
+        if (fighter.hasAttribute("data-frame")) delete fighter.dataset.frame;
       } else if (fighter.dataset.frame !== String(special))
         fighter.dataset.frame = special;
-      const hit = !attack || clash ? recoil : 0;
-      const pose =
-        hit > 0.18
-          ? "hurt"
-          : attack && t > 0.21 && t < 0.79
-            ? rush
-              ? "punch"
-              : "blast"
-            : "guard";
-      if (fighters[i].dataset.pose !== pose) fighters[i].dataset.pose = pose;
-      const advance = warp
-        ? Math.max(0.08 * w, 0.42 * w - size * 0.69)
-        : rush
-          ? 0.42 * w - size * 0.54
-          : 0.036 * w;
-      const back = attack ? charge * (1 - strike) * size * 0.065 : 0;
-      const x = w * (i ? 0.71 : 0.29);
-      const dx = dir * (advance * entry - back - size * 0.18 * hit);
-      const leap =
-        Math.sin(Math.PI * strike) *
-        (rush ? (e.move === "Meteor strike" ? 0.26 : 0.095) : 0.02);
-      const dy =
-        -size * (leap + 0.12 * hit) +
-        (kind === "spirit" && attack
-          ? size * 0.075 * charge * (1 - strike)
-          : 0);
-      const tilt = dir * ((rush ? 5 : -4) * entry - hit * 18);
-      fighters[i].style.transform =
+      if (p.motion) {
+        if (fighter.dataset.motion !== p.motion)
+          fighter.dataset.motion = p.motion;
+      } else if (fighter.hasAttribute("data-motion"))
+        delete fighter.dataset.motion;
+      const pose = p.hurt
+        ? "hurt"
+        : p.attacking && t > 0.215 && t < 0.79
+          ? rush
+            ? "punch"
+            : "blast"
+          : "guard";
+      if (fighter.dataset.pose !== pose) fighter.dataset.pose = pose;
+      const baseline = w * (i ? 0.71 : 0.29);
+      p.x = (p.x - midpoint) * zoom + midpoint + shake;
+      p.y = floor - size * 0.63 - p.alt;
+      const mirror = p.dir * (i ? -1 : 1);
+      fighter.style.transform =
         "translate3d(" +
-        ((x + dx - center) * zoom + center - x + shake) +
+        (p.x - baseline) +
         "px," +
-        dy +
+        -p.alt +
         "px,0) rotate(" +
-        tilt +
+        p.tilt +
         "deg) scale(" +
-        (warp && t > 0.2 && t < 0.265 ? 0 : zoom) +
+        mirror * zoom +
+        "," +
+        zoom +
         ")";
-      if (attack && kind) {
-        const projectedX = (x + dx - center) * zoom + center + shake;
-        signature(
-          kind,
-          t,
-          projectedX,
-          dir,
-          target,
-          y + dy,
-          charge,
-          strike,
-          color,
-        );
-        continue;
-      }
-      if (attack && t < 0.55) {
-        const hand = x + dir * size * 0.29;
-        glow(
-          hand,
-          y,
-          Math.max(1, charge * size * (wave ? 0.36 : 0.18)),
-          colors[i],
-        );
-        if (level && rush && t > 0.28) {
-          ctx.strokeStyle = colors[i] + "aa";
-          ctx.beginPath();
-          for (let j = 0; j < level * 12; j++) {
-            const lineY = y + dy + size * (((j * 31) % 47) / 47 - 0.5) * 0.68;
-            ctx.moveTo(x + dx, lineY);
-            ctx.lineTo(x + dx - dir * strike * (40 + j * 9), lineY + dir * 2);
-          }
-          ctx.stroke();
+      fighter.style.opacity = p.hidden ? "0" : "";
+      const shadow = shadows[i];
+      shadow.hidden = p.hidden;
+      shadow.style.transform =
+        "translate3d(" +
+        p.x +
+        "px,0,0) translateX(-50%) scale(" +
+        (1 - 0.45 * clamp((p.alt / size) * 3)) +
+        ")";
+      marks[i].left = p.x / w;
+      marks[i].top = Math.max(0.24, (p.y - size * 0.32) / h);
+      if (level && p.motion === "dash") {
+        ctx.strokeStyle = colors[i] + "99";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        for (let j = 0; j < level * 7; j++) {
+          const sy = p.y + size * (0.05 + 0.42 * (((j * 13) % 19) / 19));
+          ctx.moveTo(p.x - p.dir * size * 0.1, sy);
+          ctx.lineTo(
+            p.x - p.dir * size * (0.5 + 0.55 * (((j * 17) % 23) / 23)),
+            sy + size * 0.08,
+          );
         }
+        ctx.stroke();
       }
-      if (attack && !rush && t > 0.29 && t < 0.78) {
-        const from = x + dir * size * 0.29;
-        const tip = from + (target - from) * strike;
-        const radius = Math.max(
-          1,
-          size * (wave ? 0.15 : 0.045) * (1 - ramp(t, 0.56, 0.78)),
-        );
-        beam(
-          wave || clash ? from : tip - (tip - from) * 0.34,
-          tip,
-          y,
-          radius,
-          colors[i],
-          t,
-        );
-        glow(tip, y, radius * 2.1, colors[i]);
+      if (level && p.motion === "launch") {
+        ctx.fillStyle = "#ffe7bb88";
+        ctx.beginPath();
+        for (let k = 0; k < 12; k++) {
+          const phase = (t * 6 + k * 0.39) % 1;
+          const sx = p.x + (k % 2 ? 1 : -1) * size * (0.12 + phase * 0.41);
+          const sy = floor - size * 0.075 * Math.sin(phase * Math.PI);
+          ctx.moveTo(sx, sy);
+          ctx.arc(sx, sy, 1 + (1 - phase) * size * 0.015, 0, tau);
+        }
+        ctx.fill();
       }
     }
-    if (t >= 0.55) burst(target, y, after, color, strength * (final ? 1.3 : 1));
+    const victim = points[1 - actor];
+    const target = clash ? w * 0.5 : victim.x;
+    const targetY = clash ? floor - size * 0.63 : victim.y;
+    for (const [i, p] of points.entries()) {
+      if (!p.attacking) continue;
+      if (warp && p.hidden) {
+        streaks(p.x, p.y, size, color, t);
+        continue;
+      }
+      const hand = p.x + p.dir * size * 0.3;
+      const gap = target - hand;
+      // Rotate the projectile plane about the firing hand to follow airborne targets.
+      const aim = !rush && kind !== "spirit" && t >= 0.29 && Math.abs(gap) > 1;
+      const reach = aim
+        ? hand + p.dir * Math.hypot(gap, targetY - p.y)
+        : target;
+      if (aim) {
+        ctx.save();
+        ctx.translate(hand, p.y);
+        ctx.rotate(Math.atan((targetY - p.y) / gap));
+        ctx.translate(-hand, -p.y);
+      }
+      if (kind)
+        signature(kind, t, p.x, p.dir, reach, p.y, charge, strike, color);
+      else {
+        if (t < 0.55)
+          glow(
+            hand,
+            p.y,
+            Math.max(1, charge * size * (wave ? 0.36 : 0.18)),
+            colors[i],
+          );
+        if (!rush && t > 0.29 && t < 0.78) {
+          const tip = mix(hand, reach, strike);
+          const radius = Math.max(
+            1,
+            size * (wave ? 0.15 : 0.045) * (1 - ramp(t, 0.56, 0.78)),
+          );
+          beam(
+            wave || clash ? hand : mix(tip, hand, 0.34),
+            tip,
+            p.y,
+            radius,
+            colors[i],
+            t,
+          );
+          glow(tip, p.y, radius * 2.1, colors[i]);
+        }
+      }
+      if (aim) ctx.restore();
+    }
+    if (t >= 0.55)
+      burst(
+        target,
+        targetY,
+        after,
+        color,
+        Math.min(1.35, size / 270) * (wave ? 1.25 : 1) * (final ? 1.3 : 1),
+      );
   }
+
   return {
     frame,
+    marks,
     reset,
     destroy() {
       bounds.disconnect();
       observer.disconnect();
       canvas.remove();
+      shadows.forEach((shadow) => shadow.remove());
     },
   };
 }

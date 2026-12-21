@@ -873,3 +873,63 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Locomotion overrides attack poses only during takeoff, travel and recovery. */
+.mobility-ready .rig[data-motion] .pose {
+  background-image: url("../assets/mobility.webp");
+}
+.mobility-ready .rig[data-motion="launch"] .pose {
+  background-position-x: 0;
+}
+.mobility-ready .rig[data-motion="dash"] .pose {
+  background-position-x: 33.3333%;
+}
+.mobility-ready .rig[data-motion="rise"] .pose {
+  background-position-x: 66.6667%;
+}
+.mobility-ready .rig[data-motion="block"] .pose {
+  background-position-x: 100%;
+}
+.contact-shadow {
+  position: absolute;
+  bottom: 12%;
+  left: 0;
+  width: min(32%, 32vh);
+  height: 6%;
+  pointer-events: none;
+  background: radial-gradient(ellipse, #100b12a8, transparent 70%);
+}
+.battlefield.fight-running .rig svg > g > ellipse:first-child {
+  visibility: hidden;
+}
+.battlefield:not(.fight-running):not(.complete) .rig {
+  animation: readyStep 2.2s ease-in-out infinite;
+}
+.battlefield:not(.fight-running):not(.complete) .rig1 {
+  animation-direction: reverse;
+  animation-delay: -0.85s;
+}
+@keyframes readyStep {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  28% {
+    transform: translate3d(1.1vw, -4%, 0) rotate(2deg);
+  }
+  45% {
+    transform: translate3d(1.6vw, 0, 0);
+  }
+  78% {
+    transform: translate3d(-0.65vw, -2%, 0) rotate(-1deg);
+  }
+}
+@media (max-width: 600px) {
+  #app .health b[data-short] {
+    font-size: 0;
+  }
+  #app .health b[data-short]::before {
+    content: attr(data-short);
+    font-size: 13px;
+  }
+}

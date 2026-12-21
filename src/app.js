@@ -275,14 +275,13 @@
       }
     }
     if (t > (event.technique ? 0.16 : 0.32)) S.cut.classList.add("hidden");
-    if (canMove()) scene?.frame(event, t, final);
+    if (canMove()) scene?.frame(event, t, final, S.match.events);
     if (t >= 0.55 && S.index === clock.turn) {
       step(true);
       if (final)
         S.banner.textContent = S.match.winner === null ? "DRAW" : "K.O.!";
     }
     if (t >= 1) {
-      scene?.reset();
       if (final) {
         finish();
         return;
@@ -298,6 +297,14 @@
     poses.decoding = "async";
     if (S.pick.some((r) => ["Goku", "Vegeta"].includes(profileFor(r)?.name))) {
       poses.src = "assets/poses.webp";
+      const mobility = new Image();
+      mobility.src = "assets/mobility.webp";
+      mobility
+        .decode()
+        .then(() => {
+          if (arena.isConnected) arena.classList.add("mobility-ready");
+        })
+        .catch(() => {}); // Base poses and movement work without the extra frames.
     }
     S.fighters = S.pick.map((record, i) => {
       const rig = E("div", "rig rig" + i, undefined, group);
@@ -372,6 +379,11 @@
         "−" + fmt(e.damage),
         S.arena,
       );
+      const mark = scene?.marks[i];
+      if (mark?.left) {
+        label.style.left = mark.left * 100 + "%";
+        label.style.top = mark.top * 100 + "%";
+      }
       const anim = animateNode(
         label,
         [
@@ -1590,7 +1602,12 @@
     S.hpt = [];
     S.pick.forEach((r, i) => {
       let h = E("div", "health side" + i, undefined, hud);
-      E("b", "", r.name, h);
+      const title = E("b", "", r.name, h);
+      title.title = r.name;
+      if (fighterTechniques(r)) {
+        title.dataset.short = "P" + (i + 1) + " · " + profileFor(r).name;
+        title.setAttribute("aria-label", r.name);
+      }
       let bar = E("div", "health-track", undefined, h);
       S.bars.push(E("div", "health-fill", "", bar));
       S.hpt.push(
