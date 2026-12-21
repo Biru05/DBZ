@@ -1,0 +1,1433 @@
+/* Shared shell. Keep the navigation and rules visible alongside the artwork. */
+#app {
+  --radius: 12px;
+  --gold: #ffc75f;
+  --scan: #70f7c5;
+  --edge: #accbeb36;
+  --plate: linear-gradient(145deg, #1d2a3ec9, #101a2af2 64%);
+}
+#app header {
+  height: clamp(90px, 12vh, 132px);
+  padding: 0 3%;
+  gap: 8px;
+  background: #080e18;
+  border: 0;
+  isolation: isolate;
+}
+#app .shenron-banner {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  margin: 0;
+  z-index: -1;
+  background: radial-gradient(
+    ellipse at 50% 68%,
+    #456831,
+    #0e2525 34%,
+    #080f1b 70%
+  );
+}
+#app .shenron-art {
+  width: min(47vw, 490px);
+  animation: dragon 7s ease-in-out infinite alternate;
+}
+@keyframes dragon {
+  to {
+    translate: 0 -2%;
+    scale: 1.025;
+  }
+}
+#app .brand {
+  margin: 0;
+}
+#app .live {
+  margin-left: auto;
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+#app header .motion-toggle,
+#app .audio-toggle {
+  padding: 6px 10px;
+  font-size: 10px;
+  margin: 0;
+}
+#app[data-page="battle"] header {
+  height: 56px;
+  padding: 0 3%;
+}
+#app main {
+  padding-top: 0;
+}
+#app .mode-bar {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  background: linear-gradient(180deg, #24344a99, #0d1826cc);
+  margin: 0 0 12px;
+  padding: 5px 10px;
+  border-radius: 0 0 12px 12px;
+  border-top: 1px solid #ffe7a757;
+}
+#app .mode-bar small {
+  display: none;
+}
+#app nav,
+#app .systems {
+  display: flex;
+  gap: 4px;
+  align-items: stretch;
+  flex: 0 auto;
+  margin: 0;
+  order: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+#app .nav,
+#app .mode-tab {
+  white-space: nowrap;
+  padding: 8px 14px;
+  color: #c2d2e8;
+  border-radius: 6px;
+}
+#app .mode-tab {
+  border-color: transparent;
+}
+#app .nav.active,
+#app .mode-tab.selected {
+  color: #ffdfa0;
+  background: linear-gradient(0deg, #ffad3929, #ffc65608);
+  box-shadow: inset 0 -2px var(--gold);
+}
+#app .nav:hover,
+#app .mode-tab:hover {
+  color: white;
+  background-color: #d6efff0d;
+}
+#app .btn {
+  border-radius: 7px;
+}
+#app .primary {
+  font-weight: 900;
+  letter-spacing: 0.06em;
+}
+#app .primary:active {
+  translate: 0 2px;
+}
+#app .screen-title {
+  font-size: clamp(22px, 2vw, 32px);
+  margin: 12px 0;
+}
+#app .selection-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(150px, 14vw, 210px) minmax(0, 1fr);
+  min-height: 0;
+  gap: 0;
+  background: radial-gradient(ellipse at center, #72411988, #0c1320 52%);
+  border-radius: 16px;
+  isolation: isolate;
+}
+#app .fighter-panel {
+  --team: #ffb455;
+  --light: #ff7514a6;
+  --place: 79%;
+  --angle: 110deg;
+  border-radius: 14px;
+  min-height: 270px;
+  padding: 14px 20px;
+  background:
+    radial-gradient(
+      ellipse 43% 87% at var(--place) 76%,
+      var(--light),
+      transparent 104%
+    ),
+    linear-gradient(var(--angle), #101625 14%, #431e19, #912809);
+  border: 1px solid #ffa04e80;
+}
+#app .fighter-panel.side1 {
+  --team: #65e5ff;
+  --light: #05bfffad;
+  --place: 21%;
+  --angle: 250deg;
+  text-align: right;
+  border-color: #61d8ff73;
+  background:
+    radial-gradient(
+      ellipse 43% 87% at var(--place) 76%,
+      var(--light),
+      transparent 104%
+    ),
+    linear-gradient(var(--angle), #101625 14%, #0a3052, #02559b);
+}
+#app .fighter-panel:after {
+  background:
+    linear-gradient(180deg, transparent 75%, #080f21a8),
+    repeating-linear-gradient(
+      var(--angle),
+      transparent 0 20px,
+      #ffffff09 21px 22px,
+      transparent 23px 28px
+    );
+  z-index: -2;
+}
+#app .fighter-panel:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  opacity: 0.45;
+  background: repeating-conic-gradient(
+    from 0deg at var(--place) 72%,
+    transparent 0deg 8deg,
+    #fff5cd55 8.2deg,
+    transparent 8.8deg 15deg
+  );
+  mask-image: radial-gradient(
+    ellipse 42% 100% at var(--place) 70%,
+    black,
+    transparent
+  );
+}
+#app .fighter-panel:has(.chosen) {
+  box-shadow:
+    inset 0 2px var(--team),
+    var(--bevel);
+}
+#app .corner,
+#app .save {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  background: #090e1a91;
+  border: 1px solid #ffffff36;
+  color: var(--team);
+  padding: 6px 10px;
+  border-radius: 6px;
+  vertical-align: middle;
+}
+#app .corner.chosen {
+  border-color: var(--team);
+  background: #10111c;
+}
+#app .save {
+  margin-inline: 6px;
+  padding: 3px 7px;
+  font-size: 19px;
+  min-height: 36px;
+}
+#app .save[aria-pressed="true"],
+#app .fav-filter[aria-pressed="true"] {
+  background: #ffcf69;
+  color: #27170b;
+}
+#app .hero-portrait {
+  top: 4%;
+  bottom: auto;
+  right: 0;
+  width: 44%;
+  height: 115%;
+  object-fit: contain;
+  object-position: top center;
+  filter: drop-shadow(0 2px 2px #0009) drop-shadow(0 0 9px #fff5);
+  opacity: 1;
+}
+#app .side1 .hero-portrait {
+  left: 0;
+  right: auto;
+}
+#app .fighter-info {
+  padding: 0;
+  width: 59%;
+  background: none;
+}
+#app .side1 .fighter-info,
+#app .side1 .profile-link {
+  margin-left: auto;
+}
+#app .fighter-info .tag {
+  margin: 8px 0 4px;
+  color: var(--team);
+  line-height: 1.2;
+  font-weight: 800;
+}
+#app .fighter-name,
+#app .saga-label {
+  max-width: 100%;
+  margin: 0;
+  line-height: 1.05;
+  font-size: clamp(20px, 2.06vw, 33px);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-shadow: 0 2px 2px #0009;
+}
+#app .saga-label {
+  font-size: 12px;
+  line-height: 1.5;
+  min-height: 0;
+  margin: 3px 0;
+  color: #e5e1df;
+  -webkit-line-clamp: 1;
+}
+#app .fighter-info .exact {
+  display: none;
+}
+#app .fighter-stats {
+  display: flex;
+  gap: 7px;
+  margin: 9px 0;
+}
+#app .fighter-stats > div {
+  flex: 1 1 0;
+  padding: 6px 7px;
+  background: #080d19a6;
+  min-width: 0;
+  border-radius: 6px;
+  border-color: #ffffff1f;
+  position: relative;
+}
+#app .fighter-stats small {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: #edf2ff;
+}
+#app .fighter-stats strong {
+  font-size: clamp(12px, 1.1vw, 18px);
+  color: var(--team);
+  margin: 1px 0 3px;
+  white-space: nowrap;
+}
+.stat-meter {
+  display: block;
+  height: 3px;
+  background: var(--team);
+  border-radius: 3px;
+  transform-origin: left;
+  animation: fill-track 0.38s ease-out;
+}
+@keyframes fill-track {
+  from {
+    transform: scaleX(0.05);
+  }
+}
+#app .profile-link {
+  padding: 6px 10px;
+  margin-top: 6px;
+  color: var(--team);
+  border-color: #ffefde54;
+}
+#app .versus {
+  isolation: isolate;
+  gap: 20px;
+}
+#app .versus:before {
+  width: 100%;
+  height: 100%;
+  top: 0;
+  z-index: -1;
+  border: none;
+  background:
+    radial-gradient(circle at 50% 43%, #fff 0%, #ffce752e 24%, transparent 56%),
+    linear-gradient(
+      113deg,
+      transparent 47%,
+      #ffb529 49%,
+      #fff 49.8% 50.2%,
+      #ff7b22 51%,
+      transparent 53%
+    );
+  mask-image: linear-gradient(transparent, black 22% 67%, transparent);
+  animation: flare 2.5s infinite alternate ease-in-out;
+}
+@keyframes flare {
+  to {
+    opacity: 0.55;
+    scale: 0.96;
+  }
+}
+#app .versus strong {
+  font-size: clamp(68px, 6.5vw, 102px);
+  color: #ffedb6;
+  text-shadow:
+    0 3px #a54214,
+    0 6px #160e15,
+    0 0 22px #ff7519;
+  -webkit-text-stroke: 1px #511c09;
+  letter-spacing: -0.08em;
+  padding-right: 9px;
+}
+#app .versus .primary {
+  padding: 12px 11px;
+}
+#app .section-heading {
+  margin: 16px 0 9px;
+  align-items: center;
+}
+#app .section-heading h2 {
+  font-size: 20px;
+}
+#app .section-heading span {
+  font-weight: 700;
+  font-size: 13px;
+  color: #ffdf9c;
+  max-width: none;
+}
+#app .filters {
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+#app .filters :is(input, select) {
+  min-width: 0;
+  padding: 9px 12px;
+  font-size: 13px;
+  letter-spacing: 0;
+}
+#app .filters select {
+  max-width: 22%;
+}
+#app .filters .fav-filter {
+  font-size: 19px;
+  padding: 6px 13px;
+}
+#app .count {
+  margin: 8px 0;
+  color: #bfcede;
+}
+#app .roster-grid {
+  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+}
+#app .fighter-card {
+  gap: 8px;
+  padding: 0;
+  min-height: 100px;
+  border-radius: 9px;
+  border-width: 1px;
+  background: linear-gradient(115deg, #253852, #111927 88%);
+}
+#app .fighter-card.picked {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+#app .fighter-card.p1 {
+  color: var(--gold);
+  background: linear-gradient(110deg, #843610, #251e27);
+}
+#app .fighter-card.p2 {
+  color: var(--ice);
+  background: linear-gradient(110deg, #0c5b8e, #151f30);
+}
+#app .fighter-card .crop {
+  width: 34%;
+  flex: none;
+  align-self: stretch;
+  overflow: hidden;
+  position: relative;
+  background: linear-gradient(120deg, #a7dbff2b, transparent);
+  clip-path: polygon(0 0, 100% 0, 86% 100%, 0 100%);
+}
+#app .crop .thumb {
+  height: 176px;
+  position: absolute;
+  left: 45%;
+  top: 0;
+  translate: -50% 0;
+}
+#app .silhouette {
+  display: grid;
+  place-items: center;
+  color: #ffe2b2;
+  font-style: italic;
+  background: radial-gradient(ellipse, #52728b61, transparent);
+  font-size: 26px;
+}
+#app .crop .silhouette {
+  height: 100%;
+  width: 100%;
+}
+#app .fighter-card .card-text {
+  min-height: 0;
+  padding: 8px 6px 8px 0;
+}
+#app .card-text b {
+  font-size: 12px;
+}
+#app .card-text strong {
+  font-size: 11px;
+}
+#app .card-text small {
+  font-size: 10px;
+  color: #b5c7df;
+}
+#app .pick-badge {
+  left: 2px;
+  right: auto;
+  top: 2px;
+  color: #141726;
+  background: #ffda87;
+  font-size: 10px;
+}
+#app .p2 .pick-badge {
+  background: #8deaff;
+}
+#app .stage-preview {
+  height: clamp(210px, 35vh, 430px);
+  margin-top: 12px;
+}
+#app .stage-grid {
+  margin: 12px 0;
+  gap: 10px;
+}
+#app .stage-mini {
+  height: clamp(58px, 9vh, 104px);
+  border-radius: 8px;
+}
+#app .stage-card :is(b, small) {
+  margin: 6px 8px;
+}
+#app .actions {
+  margin-top: 12px;
+}
+#app .stage-preview .landscape {
+  animation: establish 12s ease-out both;
+}
+@keyframes establish {
+  from {
+    transform: scale(1.06);
+    opacity: 0.7;
+  }
+  to {
+    transform: scale(1.005);
+  }
+}
+#app .stage-caption {
+  padding: 12px 18px;
+  left: 18px;
+  bottom: 15px;
+}
+#app .stage-caption h2 {
+  font-size: clamp(23px, 2.4vw, 38px);
+}
+#app .stage-caption p {
+  margin: 4px 0;
+}
+#app .atmosphere {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  --particle: #ffe282cc;
+}
+#app [data-stage="1"] .atmosphere {
+  --particle: #a6ffea;
+}
+#app [data-stage="2"] .atmosphere {
+  --particle: #fff9;
+}
+#app [data-stage="3"] .atmosphere {
+  --particle: #e4e9ea99;
+}
+#app .atmosphere:before,
+#app .atmosphere:after {
+  content: "";
+  position: absolute;
+  inset: -25%;
+  background:
+    radial-gradient(circle, var(--particle) 1px, transparent 2px) 0 0/163px
+      107px,
+    radial-gradient(circle, var(--particle) 1px, transparent 1.8px) 20px
+      10px/271px 137px;
+  opacity: 0.68;
+  animation: drift 8s linear infinite;
+}
+#app .atmosphere:after {
+  animation-duration: 14s;
+  animation-delay: -3s;
+  opacity: 0.38;
+}
+@keyframes drift {
+  0% {
+    transform: translate(-4%, 15%);
+    opacity: 0;
+  }
+  20%,
+  80% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translate(4%, -15%);
+    opacity: 0;
+  }
+}
+#app [data-stage="3"] .atmosphere:before {
+  animation-direction: reverse;
+}
+#app [data-stage="2"] .atmosphere:after {
+  background: linear-gradient(
+    120deg,
+    transparent 36%,
+    #fff3 46%,
+    transparent 55%
+  );
+}
+#app[data-quality="performance"] .atmosphere,
+#app.motion-off .atmosphere {
+  display: none;
+}
+#app .is-paused .atmosphere:before,
+#app .is-paused .atmosphere:after {
+  animation-play-state: paused;
+}
+/* Match report */
+#app[data-page="intel"] {
+  background:
+    radial-gradient(ellipse 85% 800px at 50% 0, #103939, transparent), #0a111b;
+}
+#app[data-page="intel"] .screen-title {
+  color: var(--scan);
+}
+#app .report {
+  background: linear-gradient(142deg, #132f36e6, #0c1929ed);
+  border-color: #70f7c555;
+}
+#app .report-head,
+#app .first-fight,
+#app .hp-key,
+#app .highlights {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+#app .report-head select {
+  min-width: 0;
+  flex: 1;
+  color: #e6fff7;
+  text-overflow: ellipsis;
+}
+#app .report-head .btn {
+  flex: none;
+}
+#app .report h2 {
+  margin: 5px 0 16px;
+  font-size: clamp(19px, 2vw, 28px);
+  overflow-wrap: anywhere;
+}
+#app .report .hp-key {
+  align-items: flex-start;
+  font-size: 14px;
+  color: #ffae50;
+}
+#app .hp-key div:last-child {
+  color: var(--ice);
+  text-align: right;
+}
+#app .hp-key small {
+  display: block;
+  color: #c0d3da;
+  font-size: 12px;
+  margin-top: 5px;
+  line-height: 1.4;
+}
+#app .report svg {
+  width: 100%;
+  height: auto;
+  cursor: crosshair;
+  display: block;
+}
+#app .report svg g {
+  color: #c1dfdb;
+  font-size: 12px;
+}
+#app .report svg .tick line,
+#app .report svg .domain {
+  stroke: #7cbbb83d;
+}
+#app .report .scrub {
+  display: block;
+  margin: 0;
+  width: 100%;
+  accent-color: var(--scan);
+}
+#app .highlights {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 6px;
+}
+#app .highlights button {
+  color: var(--scan);
+  padding: 7px 10px;
+}
+#app .readout {
+  font-weight: 700;
+  color: white;
+}
+#app .power-line {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 16px 0;
+  font-size: 14px;
+}
+#app .power-line div {
+  height: 13px;
+  border-radius: 4px;
+  background: #ffae50;
+}
+#app .power-line:last-child div {
+  background: var(--ice);
+}
+#app .report-head select option {
+  color: white;
+  background: #132532;
+}
+@media (min-width: 901px) {
+  #app[data-page="stages"] .screen-title,
+  #app[data-page="stages"] main > .muted {
+    display: inline-block;
+    vertical-align: middle;
+    margin: 4px 18px 0 0;
+  }
+}
+@media (max-width: 1090px) {
+  #app .live {
+    display: none;
+  }
+  #app .brand {
+    margin-right: auto;
+  }
+  #app .nav,
+  #app .mode-tab {
+    padding-inline: 9px;
+  }
+  #app .fighter-panel {
+    padding: 12px;
+  }
+  #app .fighter-info {
+    width: 65%;
+  }
+  #app .fighter-stats {
+    gap: 3px;
+  }
+  #app .fighter-stats > div {
+    padding: 6px 3px;
+  }
+  #app .fighter-stats strong {
+    font-size: 12px;
+  }
+}
+@media (max-width: 900px) {
+  #app header {
+    height: 78px;
+  }
+  #app .brand h1 {
+    font-size: 22px;
+  }
+  #app .mode-bar {
+    padding: 4px;
+    gap: 4px;
+  }
+  #app .nav,
+  #app .mode-tab {
+    font-size: 10px;
+    padding-inline: 7px;
+    letter-spacing: 0.03em;
+  }
+  #app .selection-hero {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+    background: none;
+  }
+  #app .versus {
+    grid-column: 1/-1;
+    grid-row: 2;
+    flex-direction: row;
+    min-height: 44px;
+    gap: 15px;
+  }
+  #app .versus strong {
+    font-size: 36px;
+  }
+  #app .versus:before {
+    display: none;
+  }
+  #app .fighter-panel {
+    min-height: 255px;
+  }
+  #app .filters {
+    flex-wrap: wrap;
+  }
+  #app .stage-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #app .stage-preview {
+    height: 25vh;
+  }
+  #app .stage-mini {
+    height: 60px;
+  }
+  #app[data-page="stages"] main > .muted {
+    margin: 4px 0;
+    font-size: 12px;
+  }
+}
+@media (max-width: 700px) {
+  #app header {
+    height: auto;
+    gap: 4px;
+    padding: 0 3% 4px;
+  }
+  #app .shenron-banner {
+    position: relative;
+    height: 64px;
+    flex-basis: 107%;
+    margin: 0 -3.5%;
+  }
+  #app .shenron-art {
+    width: 320px;
+  }
+  #app .brand {
+    gap: 6px;
+  }
+  #app .brand h1 {
+    font-size: 20px;
+  }
+  #app .brand small {
+    display: none;
+  }
+  #app .ball {
+    width: 24px;
+    height: 24px;
+    font-size: 13px;
+  }
+  #app header .motion-toggle,
+  #app .audio-toggle {
+    order: 2;
+    margin: 0;
+    padding: 5px 7px;
+    font-size: 9px;
+  }
+  #app nav,
+  #app .systems {
+    width: 100%;
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+  #app .nav,
+  #app .mode-tab {
+    padding: 7px 2px;
+    flex: 1;
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+  #app .mode-tab {
+    min-height: 32px;
+  }
+  #app .mode-bar {
+    margin-bottom: 8px;
+  }
+  #app .fighter-panel {
+    padding: 8px;
+    min-height: 224px;
+    border-radius: 10px;
+  }
+  #app .fighter-info {
+    width: 100%;
+    padding-top: 63px;
+  }
+  #app .hero-portrait,
+  #app .side1 .hero-portrait {
+    top: 6px;
+    right: -6%;
+    left: auto;
+    height: 79%;
+    width: 68%;
+    mask-image: linear-gradient(black 42%, transparent 86%);
+  }
+  #app .side1 .hero-portrait {
+    right: auto;
+    left: -6%;
+  }
+  #app .corner,
+  #app .side1 .corner {
+    font-size: 10px;
+    padding: 6px;
+    letter-spacing: 0;
+    min-height: 33px;
+  }
+  #app .save {
+    position: absolute;
+    top: 46px;
+    left: 8px;
+    z-index: 3;
+    margin: 0;
+    padding: 2px 7px;
+  }
+  #app .side1 .save {
+    left: auto;
+    right: 8px;
+  }
+  #app .fighter-info .tag,
+  #app .saga-label {
+    display: none;
+  }
+  #app .fighter-name {
+    font-size: clamp(14px, 3.9vw, 19px);
+    min-height: 2.1em;
+    text-shadow: 0 2px 4px black;
+    letter-spacing: -0.03em;
+  }
+  #app .fighter-stats {
+    margin: 5px 0;
+    gap: 2px;
+  }
+  #app .fighter-stats > div {
+    padding: 4px 1px;
+    text-align: center;
+    border: 0;
+  }
+  #app .fighter-stats strong {
+    font-size: clamp(10px, 2.8vw, 13px);
+    letter-spacing: -0.03em;
+  }
+  #app .fighter-stats small {
+    font-size: 9px;
+    letter-spacing: 0;
+  }
+  #app .profile-link {
+    font-size: 10px;
+    margin-top: 3px;
+    width: 100%;
+    padding: 5px;
+  }
+  #app .versus .primary {
+    padding: 10px 16px;
+  }
+  #app .section-heading {
+    margin: 10px 0;
+  }
+  #app .section-heading h2 {
+    font-size: 16px;
+  }
+  #app .section-heading span {
+    font-size: 12px;
+  }
+  #app .filters {
+    gap: 5px;
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+  }
+  #app .filters input {
+    grid-column: span 2;
+  }
+  #app .filters select,
+  #app .filters .btn {
+    max-width: 100%;
+    padding: 8px 4px;
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+  #app .filters .fav-filter {
+    font-size: 18px;
+    padding: 3px;
+  }
+  #app .filters .btn:last-child {
+    grid-column-end: -1;
+  }
+  #app .filters .search {
+    font-size: 16px;
+    width: 100%;
+  }
+  #app .count {
+    font-size: 10px;
+  }
+  #app .roster-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  #app .fighter-card {
+    min-height: 94px;
+    gap: 4px;
+  }
+  #app .crop .thumb {
+    height: 142px;
+  }
+  #app .card-text b {
+    font-size: 11px;
+  }
+  #app .card-text small {
+    font-size: 10px;
+  }
+  #app .report,
+  #app .chart-panel {
+    padding: 12px;
+  }
+  #app .report-head {
+    gap: 6px;
+  }
+  #app .report-head :is(select, .btn) {
+    padding: 7px;
+  }
+  #app .report .hp-key {
+    font-size: 12px;
+  }
+  #app .hp-key small {
+    font-size: 11px;
+  }
+  #app .highlights button {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+  #app .stage-card :is(b, small) {
+    font-size: 10px;
+    margin: 5px;
+  }
+  #app .stage-caption {
+    left: 8px;
+    bottom: 8px;
+    right: 8px;
+    padding: 10px;
+  }
+  #app .actions .btn {
+    padding: 10px;
+  }
+  #app .first-fight {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 360px) {
+  #app .brand h1 {
+    font-size: 17px;
+  }
+  #app .nav {
+    font-size: 9px;
+  }
+  #app .fighter-panel {
+    padding: 6px;
+  }
+  #app .fighter-stats strong {
+    font-size: 9px;
+  }
+}
+#app .fighter-panel .hero-portrait {
+  opacity: 1;
+}
+#app .fighter-card {
+  flex-direction: row;
+}
+#app .fighter-card .card-text {
+  width: auto;
+  text-align: left;
+  flex: 1;
+}
+#app .fighter-name {
+  min-height: 2.1em;
+}
+#app .report-head select {
+  max-width: none;
+}
+#app .stage-preview .landscape {
+  z-index: -1;
+}
+@media (max-width: 700px) {
+  #app .fighter-panel .hero-portrait {
+    height: 86%;
+    width: 70%;
+    right: -1%;
+    left: auto;
+    top: 31px;
+  }
+  #app .fighter-panel.side1 .hero-portrait {
+    left: -1%;
+    right: auto;
+  }
+  #app .fighter-panel .fighter-name {
+    background: linear-gradient(transparent, #0e162981 15%, #0e162944);
+    padding-top: 2px;
+  }
+  #app .fighter-panel .fighter-info {
+    padding-top: 69px;
+  }
+  #app .fighter-panel .fighter-stats {
+    flex-wrap: nowrap;
+  }
+}
+/* Arena optics and cue controls */
+#app .sound-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  order: 2;
+}
+#app .volume {
+  accent-color: var(--gold);
+  padding: 0;
+  width: 65px;
+  margin: 0;
+}
+#app .audio-toggle[aria-pressed="true"] {
+  color: var(--gold);
+  border-color: #ffca6499;
+}
+#app .echo {
+  position: absolute;
+  bottom: 15%;
+  left: 29%;
+  width: 0;
+  transform-origin: 0 85%;
+  pointer-events: none;
+}
+#app .echo-right {
+  left: 71%;
+}
+#app .echo-image {
+  position: absolute;
+  bottom: 0;
+  height: 100%;
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  background: url("../assets/poses.webp") 33.3333% 0/400% 200% no-repeat;
+}
+#app .echo-image.roster-pose {
+  background-size: 400% 400%;
+}
+#app .echo-image.Vegeta {
+  background-position-y: 100%;
+}
+#app .echo-right .echo-image {
+  transform: translateX(-50%) scaleX(-1);
+}
+#app .echo[data-pose="hurt"] .echo-image {
+  background-position-x: 100%;
+}
+#app .health {
+  position: relative;
+  padding-left: 78px;
+  background: linear-gradient(105deg, #080f1cf5, #0a1828d9);
+}
+#app .health.side1 {
+  padding: 9px 78px 9px 14px;
+}
+#app .emblem {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 69px;
+  clip-path: polygon(0 0, 100% 0, 74% 100%, 0 100%);
+  background: linear-gradient(125deg, #f77f1e, #451d12);
+  border-radius: 8px 0 0 8px;
+  overflow: hidden;
+}
+#app .side1 .emblem {
+  left: auto;
+  right: 0;
+  background: linear-gradient(225deg, #38cfff, #133364);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 26% 100%);
+  border-radius: 0 8px 8px 0;
+}
+#app .health .thumb {
+  position: absolute;
+  display: block;
+  top: 0;
+  left: 42%;
+  translate: -50% 0;
+  height: 158px;
+  margin: 0;
+}
+#app .side1 .thumb {
+  left: 57%;
+}
+#app .health .silhouette {
+  width: 100%;
+  height: 100%;
+}
+#app .health-trail {
+  position: absolute;
+  inset: 0;
+  background: #f34433;
+  transform-origin: left;
+  transition-property: transform;
+}
+#app .side1 .health-trail {
+  transform-origin: right;
+}
+#app .health-fill {
+  position: relative;
+}
+#app .health-track.danger {
+  outline: 1px solid #ff523e;
+  box-shadow: 0 0 14px #fc482d9a;
+}
+#app .health .danger + small {
+  color: #ffab96;
+}
+#app .battle-banner:not(:empty) {
+  animation: announce 0.25s var(--spring);
+}
+#app .decided .battle-banner {
+  animation: announce 0.22s var(--spring);
+  color: #ffe58e;
+  font-size: clamp(44px, 9vw, 135px);
+}
+@keyframes announce {
+  from {
+    opacity: 0;
+    scale: 1.45;
+    letter-spacing: 0.05em;
+  }
+}
+#app .battlefield.complete:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #04091799;
+  z-index: 2;
+}
+#app .result {
+  --victor: #ffd476;
+  --win-glow: #ba520c72;
+  background:
+    radial-gradient(ellipse 53% 130% at 10% 65%, var(--win-glow), transparent),
+    repeating-linear-gradient(113deg, #fff1 0, transparent 1px 24px),
+    linear-gradient(120deg, #141b2bec, #0a1122f7);
+  border: 1px solid #ffffff50;
+  border-block: 2px solid var(--victor);
+  border-radius: 10px;
+  box-shadow: 0 15px 80px #050711b8;
+  width: min(700px, 92%);
+  padding: 26px 20px 22px 185px;
+  text-align: left;
+}
+#app .result[data-winner="1"] {
+  --victor: #77ecff;
+  --win-glow: #0a88e780;
+}
+#app .result small {
+  color: var(--victor);
+  font-size: 13px;
+  font-weight: 900;
+}
+#app .result h2 {
+  margin: 6px 0;
+  font-size: clamp(24px, 2.5vw, 39px);
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+}
+#app .result p {
+  margin: 10px 0;
+  color: #e6e9f4;
+  font-size: 14px;
+}
+#app .result-art {
+  width: 178px;
+}
+#app .finisher {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  color: white;
+  font-size: 13px;
+  line-height: 1.45;
+  padding: 10px 0;
+  border-block: 1px solid #fff2;
+  margin-bottom: 12px;
+}
+#app .finisher span {
+  color: var(--victor);
+  font-size: 10px;
+  letter-spacing: 0.09em;
+  font-weight: 800;
+}
+#app .result .btn {
+  margin: 3px 6px 3px 0;
+}
+@media (max-width: 1190px) {
+  #app .live {
+    display: none;
+  }
+  #app .brand {
+    margin-right: auto;
+  }
+}
+@media (max-width: 900px) {
+  #app .volume {
+    width: 46px;
+  }
+  #app .health span {
+    display: none;
+  }
+  #app .health,
+  #app .health.side1 {
+    padding: 8px;
+  }
+  #app .emblem {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  #app .result {
+    padding: 15px;
+    text-align: center;
+  }
+  #app .result .result-art {
+    display: none;
+  }
+  #app .finisher {
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 6px;
+    padding: 7px 0;
+    font-size: 12px;
+  }
+  #app .result .btn {
+    padding: 9px;
+    font-size: 10px;
+  }
+  #app .result small {
+    font-size: 11px;
+  }
+  #app .battle-controls {
+    gap: 6px;
+    padding: 8px;
+  }
+  #app .battle-controls :is(.btn, select) {
+    padding: 7px 6px;
+    letter-spacing: 0;
+  }
+  #app .move-caption {
+    max-width: 95%;
+    letter-spacing: 0.01em;
+  }
+}
+@media (max-width: 700px) {
+  #app .volume {
+    width: 54px;
+  }
+  #app .sound-controls {
+    order: 2;
+  }
+  #app[data-page="battle"] header {
+    height: auto;
+    min-height: 50px;
+  }
+}
+@media (max-width: 385px) {
+  #app .brand h1 {
+    font-size: 16px;
+  }
+  #app header:has(.audio-toggle[aria-pressed="true"]) .ball {
+    display: none;
+  }
+  #app .volume {
+    width: 42px;
+  }
+  #app header .motion-toggle,
+  #app .audio-toggle {
+    font-size: 9px;
+    padding-inline: 4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #app *,
+  #app *:before,
+  #app *:after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+#app .axis-title {
+  color: var(--scan);
+  font-size: 12px;
+  letter-spacing: 0.045em;
+  margin: 8px 0 15px;
+}
+#app .lineup-dock:not([hidden]) {
+  position: fixed;
+  z-index: 15;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  gap: 7px;
+  align-items: center;
+  width: min(94%, 650px);
+  padding: 7px;
+  background: #0c1727f5;
+  backdrop-filter: blur(14px);
+  border: 1px solid #ffffff4a;
+  border-radius: 13px;
+  box-shadow: 0 6px 34px #0009;
+  animation: arrive 0.22s var(--spring);
+}
+#app .lineup-slot {
+  color: #ffca7f;
+  padding: 5px 9px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  text-align: left;
+  background: transparent;
+  min-height: 42px;
+}
+#app .lineup-slot:nth-child(2) {
+  color: var(--ice);
+}
+#app .lineup-slot[aria-pressed="true"] {
+  border-color: currentColor;
+  background: #ffffff09;
+}
+#app .lineup-slot :is(b, small) {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#app .lineup-slot b {
+  font-size: 12px;
+  margin-top: 2px;
+}
+#app .lineup-dock .primary {
+  padding: 11px 10px;
+}
+#app .fighter-card,
+#app .more button {
+  scroll-margin-bottom: 92px;
+}
+#app[data-page="roster"] footer {
+  padding-bottom: 95px;
+}
+#app
+  :is(.report, .stage-preview, .selection-hero, .battlefield):not(
+    .arena-expanded *
+  ) {
+  animation: arrive 0.22s ease-out;
+}
+@keyframes arrive {
+  from {
+    opacity: 0.35;
+    translate: 0 7px;
+  }
+}
+@media (min-width: 701px) and (max-width: 900px) {
+  #app .shenron-art {
+    width: 34vw;
+  }
+}
+@media (max-width: 700px) {
+  #app .lineup-slot {
+    padding-inline: 4px;
+  }
+  #app .lineup-dock:not([hidden]) {
+    gap: 3px;
+  }
+  #app .fighter-panel .fighter-info {
+    padding-top: 69px;
+  }
+  #app .report .axis-title {
+    font-size: 11px;
+  }
+}

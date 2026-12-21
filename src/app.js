@@ -57,7 +57,13 @@
     return a;
   }
   function clearEffects() {
+    hush();
     clock = null;
+    S.replaying = null;
+    S.lineupObserver?.disconnect();
+    S.lineupObserver = null;
+    S.releaseChart?.();
+    S.releaseChart = null;
     scene?.destroy();
     scene = null;
     for (const key of [
@@ -72,6 +78,7 @@
       "banner",
       "move",
       "bars",
+      "trails",
       "hpt",
       "start",
       "pause",
@@ -139,7 +146,8 @@
   function attachPeek(card, r, index) {
     card.style.setProperty("--card-delay", Math.min(index, 11) * 22 + "ms");
     let pending = null;
-    card.addEventListener("pointerenter", () => {
+    card.addEventListener("pointerenter", (e) => {
+      if (e.pointerType === "touch") return;
       pending = later(() => {
         if (card.isConnected) quickPeek(r, card);
       }, 200);
@@ -150,7 +158,9 @@
       hidePeek();
     };
     card.addEventListener("pointerleave", leave);
-    card.addEventListener("focus", () => quickPeek(r, card));
+    card.addEventListener("focus", () => {
+      if (card.matches(":focus-visible")) quickPeek(r, card);
+    });
     card.addEventListener("blur", leave);
     card.addEventListener("pointermove", (e) => {
       if (!canMove()) return;
@@ -168,6 +178,131 @@
       card.style.setProperty("--tilt-x", "0deg");
       card.style.setProperty("--tilt-y", "0deg");
     });
+  }
+  // One small synthesizer, unlocked by the listener. Nothing is fetched or
+  // scheduled ahead of the combat clock, including when scrubbing or skipping.
+  let audio, volume, noise;
+  const voices = new Set();
+  function hush() {
+    voices.forEach((node) => node.stop());
+    voices.clear();
+  }
+  function cue(kind) {
+    if (!S.sound || !audio || audio.state !== "running" || document.hidden)
+      return;
+    const start = audio.currentTime;
+    const voice = (wave, from, to, length, level, delay = 0) => {
+      const t = start + delay;
+      const gain = audio.createGain();
+      let source;
+      if (wave === "noise") {
+        source = audio.createBufferSource();
+        source.buffer = noise;
+        const filter = audio.createBiquadFilter();
+        filter.type = "bandpass";
+        filter.frequency.setValueAtTime(from, t);
+        filter.frequency.exponentialRampToValueAtTime(to, t + length);
+        source.connect(filter).connect(gain);
+      } else {
+        source = audio.createOscillator();
+        source.type = wave;
+        source.frequency.setValueAtTime(from, t);
+        source.frequency.exponentialRampToValueAtTime(to, t + length);
+        source.connect(gain);
+      }
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(
+        level,
+        t + Math.min(length * 0.2, 0.018),
+      );
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
+      gain.connect(volume);
+      voices.add(source);
+      source.onended = () => {
+        voices.delete(source);
+        source.disconnect();
+        gain.disconnect();
+      };
+      source.start(t);
+      source.stop(t + length);
+    };
+    if (kind === "win") {
+      [392, 494, 587, 784].forEach((note, i) =>
+        voice("triangle", note, note, 0.44, 0.31, i * 0.088),
+      );
+    } else if (kind === "charge") {
+      voice("triangle", 105, 700, 0.42, 0.27);
+      voice("noise", 380, 2700, 0.36, 0.35);
+    } else if (kind === "dash") voice("noise", 2800, 260, 0.23, 0.58);
+    else if (kind === "hit" || kind === "super") {
+      voice("noise", 3100, 170, 0.18, 0.69);
+      voice("sine", 190, 41, kind === "super" ? 0.38 : 0.21, 0.8);
+      if (kind === "super") voice("noise", 780, 55, 0.55, 0.68, 0.032);
+    } else voice("sine", 540, 870, 0.105, 0.27);
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) hush();
+  });
+  root.addEventListener(
+    "click",
+    (e) => {
+      if (
+        e.target.closest(
+          ".nav,.mode-tab,.fighter-card,.stage-card,.corner,.profile-link,.save",
+        )
+      )
+        cue("pick");
+    },
+    true,
+  );
+  function soundControls(header) {
+    const panel = E("div", "sound-controls", undefined, header);
+    const toggle = button(
+      S.sound ? "SOUND ON" : "SOUND OFF",
+      async () => {
+        if (S.sound) {
+          S.sound = false;
+          hush();
+        } else {
+          try {
+            if (!audio) {
+              audio = new AudioContext();
+              volume = audio.createGain();
+              volume.gain.value = 0.3;
+              volume.connect(audio.destination);
+              noise = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+              const data = noise.getChannelData(0);
+              for (let j = 0; j < data.length; j++)
+                data[j] = Math.random() * 2 - 1;
+            }
+            await audio.resume();
+            S.sound = true;
+            cue("pick");
+          } catch {
+            toast("Audio is unavailable in this browser.");
+            return;
+          }
+        }
+        toggle.setAttribute("aria-pressed", String(S.sound));
+        toggle.textContent = S.sound ? "SOUND ON" : "SOUND OFF";
+        level.hidden = !S.sound;
+      },
+      panel,
+      "btn outline audio-toggle",
+    );
+    toggle.setAttribute("aria-pressed", String(!!S.sound));
+    const level = E("input", "volume", undefined, panel);
+    level.type = "range";
+    level.max = 100;
+    level.setAttribute("aria-label", "Effects volume");
+    level.value = Math.round(100 * (volume?.gain.value ?? 0.3));
+    level.hidden = !S.sound;
+    level.oninput = () =>
+      volume.gain.setTargetAtTime(
+        Number(level.value) / 100,
+        audio.currentTime,
+        0.02,
+      );
   }
   function motionControls(parent) {
     const b = button(
@@ -254,12 +389,29 @@
           : event.technique
             ? 1420
             : 1050;
-    const t = Math.min(1, clock.time / duration);
     const final = clock.turn === S.match.events.length - 1;
+    const knockout = final && event.hp.includes(0);
+    // Stop exactly at contact for a few frames, then recover at the original
+    // turn boundary. Extend only the final reaction on a knockout.
+    const hold = canMove()
+      ? knockout
+        ? 0.105
+        : event.superHit
+          ? 0.07
+          : 0.035
+      : 0;
+    const raw = clock.time / duration;
+    const tail = 0.45 - hold + (knockout && canMove() ? 0.26 : 0);
+    const t =
+      raw <= 0.55
+        ? raw
+        : Math.min(1, 0.55 + (0.45 * Math.max(0, raw - 0.55 - hold)) / tail);
     if (clock.turn === 0 && t > 0.23 && S.banner.textContent === "FIGHT!")
       S.banner.textContent = "";
     if (!clock.cued) {
       clock.cued = true;
+      if (S.speed < 4)
+        cue(event.superHit || event.technique === "spirit" ? "charge" : "dash");
       S.round.textContent = String(event.turn).padStart(2, "0");
       S.move.textContent = event.move.toUpperCase();
       if (
@@ -275,11 +427,12 @@
       }
     }
     if (t > (event.technique ? 0.16 : 0.32)) S.cut.classList.add("hidden");
-    if (canMove()) scene?.frame(event, t, final, S.match.events);
+    if (canMove()) scene?.frame(event, t, knockout, S.match.events);
     if (t >= 0.55 && S.index === clock.turn) {
       step(true);
       if (final)
         S.banner.textContent = S.match.winner === null ? "DRAW" : "K.O.!";
+      if (final) S.arena.classList.add("decided");
     }
     if (t >= 1) {
       if (final) {
@@ -324,6 +477,10 @@
         rig,
       );
       const name = profileFor(record)?.name;
+      // A repeatable movement style for every roster entry, including fallback art.
+      const identity = name || record.name;
+      rig.dataset.style =
+        [...identity].reduce((n, c) => n + c.charCodeAt(0), 0) % 3;
       if (name === "Goku" || name === "Vegeta") {
         poses
           .decode()
@@ -369,7 +526,7 @@
         })
         .catch(() => {}); // Keep the original poses if optional art fails.
     }
-    import("./director.js")
+    import("./director.js?v=2")
       .then((module) => {
         if (arena.isConnected && !S.finished)
           scene = module.director(arena, S.fighters, quality);
@@ -389,6 +546,8 @@
     S.main
       .querySelectorAll(".opening-moves select")
       .forEach((input) => (input.disabled = true));
+    const rules = S.main.querySelector(".type-toggle input");
+    if (rules) rules.disabled = true;
     S.start.disabled = true;
     S.pause.disabled = false;
     S.arena.classList.add("fight-running");
@@ -400,13 +559,14 @@
   }
 
   function hitFeedback(e) {
+    cue(e.superHit || S.index === S.match.events.length ? "super" : "hit");
     if (!canMove()) return;
     const targets = e.attacker === 2 ? [0, 1] : [1 - e.attacker];
     for (const i of targets) {
       const label = E(
         "div",
         "hit-number hit" + i,
-        "−" + fmt(e.damage),
+        "−" + e.damage.toLocaleString(),
         S.arena,
       );
       const mark = scene?.marks[i];
@@ -442,6 +602,7 @@
   }
 
   function pauseVisuals(paused) {
+    if (paused) hush();
     S.arena?.classList.toggle("is-paused", paused);
     activeAnimations.forEach((a) => {
       if (paused) a.pause();
@@ -456,6 +617,11 @@
     document.body.style.overflow = S.expanded ? "hidden" : "";
     S.expand.textContent = S.expanded ? "↙ COLLAPSE ARENA" : "↗ EXPAND ARENA";
     S.expand.setAttribute("aria-pressed", String(S.expanded));
+    const sounds = root.querySelector(".sound-controls");
+    (S.expanded
+      ? S.main.querySelector(".battle-controls")
+      : root.querySelector("header")
+    ).append(sounds);
     root
       .querySelectorAll("header,footer,.mode-bar,.battle-below,.opening-moves")
       .forEach((node) => {
@@ -567,6 +733,10 @@
     const name = canon(r.name);
     let exact = S.profiles.find((p) => canon(p.name) === name);
     if (exact) return exact;
+    if (
+      /\b(?:goku black|king vegeta|baby vegeta|goku jr|vegeta jr)\b/.test(name)
+    )
+      return null;
     let hits = S.profiles.filter((p) =>
       (" " + name + " ").includes(" " + canon(p.name) + " "),
     );
@@ -599,7 +769,13 @@
       return img;
     }
     const a = E("div", cls + " silhouette", undefined, parent);
-    a.textContent = "?";
+    a.textContent = (r.name || r)
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((w) => w[0])
+      .join("")
+      .toUpperCase();
+    a.setAttribute("role", "img");
     a.setAttribute("aria-label", "Artwork unavailable for this character");
     return a;
   }
@@ -693,6 +869,8 @@
   function changeMode(mode) {
     stop();
     S.mode = mode;
+    S.slot = 0;
+    S.savedOnly = false;
     S.series = "All series";
     S.saga = "All sagas";
     S.search = "";
@@ -797,7 +975,7 @@
     const title = E("div", "", undefined, brand);
     E("h1", "", "Dragon ball Z", title);
     E("small", "", "BATTLE ARENA", title);
-    let nav = E("nav", "", undefined, header);
+    let nav = E("nav");
     [
       ["roster", "01  FIGHTERS"],
       ["stages", "02  STAGE"],
@@ -822,12 +1000,17 @@
     S.main = E("main", "", undefined, root);
     {
       const bar = E("div", "mode-bar", undefined, S.main);
-      E("span", "eyebrow", "BATTLE SYSTEM", bar);
+      bar.append(nav);
+      const systems = E("div", "systems", undefined, bar);
+      systems.setAttribute("role", "group");
+      systems.setAttribute("aria-label", "Battle system");
       modes.forEach((m) =>
         button(
           m,
-          () => changeMode(m),
-          bar,
+          () => {
+            if (m !== S.mode) changeMode(m);
+          },
+          systems,
           "mode-tab " + (S.mode === m ? "selected" : ""),
         ),
       );
@@ -843,10 +1026,19 @@
       );
     }
     motionControls(header);
+    soundControls(header);
     applyQuality();
-    header.querySelector(".active")?.setAttribute("aria-current", "page");
+    nav.querySelector(".active")?.setAttribute("aria-current", "page");
+    S.main
+      .querySelectorAll(".mode-tab")
+      .forEach((tab) =>
+        tab.setAttribute(
+          "aria-pressed",
+          String(tab.classList.contains("selected")),
+        ),
+      );
     if (!S.rows.length) {
-      header.querySelector("nav").inert = true;
+      nav.inert = true;
       S.main.querySelector(".mode-bar").inert = true;
     }
     let foot = E("footer", "", undefined, root);
@@ -866,6 +1058,7 @@
     );
   }
   function go(page) {
+    if (S.page === page) return;
     if (page === "battle" && !S.pick.every(Boolean)) {
       S.page = "roster";
       render();
@@ -901,10 +1094,13 @@
     const page = S.main;
     const pending = E("p", "loading", "Loading match analysis…", page);
     try {
-      if (!window.d3) await import("./d3.min.js");
+      const [, analysis] = await Promise.all([
+        window.d3 || import("./d3.min.js"),
+        import("./analysis.js"),
+      ]);
       if (!page.isConnected) return;
       pending.remove();
-      intel();
+      intel(analysis);
       page.querySelectorAll(".power-chart rect").forEach((bar, i) => {
         const id = S.pick[i % 2].id;
         bar.dataset.record = id;
@@ -920,7 +1116,41 @@
       console.error(error);
     }
   }
+  // Keep the active corner and the next action reachable deep in the grid.
+  function syncDock() {
+    S.main.querySelectorAll(".lineup-slot").forEach((item, i) => {
+      const r = S.pick[i];
+      item.querySelector("b").textContent = r.name;
+      item.title = r.name + " / " + r.title + " / " + r.basis;
+      item.setAttribute("aria-pressed", String(i === S.slot));
+    });
+  }
+  function lineupDock(hero) {
+    const dock = E("div", "lineup-dock", "", S.main);
+    dock.hidden = true;
+    S.pick.forEach((r, i) => {
+      const slot = button(
+        "",
+        () => {
+          S.slot = i;
+          refreshLineup();
+          slot.focus({ preventScroll: true });
+        },
+        dock,
+        "lineup-slot",
+      );
+      E("small", "", "P" + (i + 1), slot);
+      E("b", "", r.name, slot);
+    });
+    button("STAGE →", () => go("stages"), dock, "btn primary");
+    syncDock();
+    S.lineupObserver = new IntersectionObserver(([entry]) => {
+      dock.hidden = entry.isIntersecting || entry.boundingClientRect.bottom > 0;
+    });
+    S.lineupObserver.observe(hero);
+  }
   function refreshLineup() {
+    syncDock();
     const hero = S.main.querySelector(".selection-hero");
     const old = hero.querySelectorAll(".fighter-panel");
     old.forEach((node, i) => {
@@ -929,7 +1159,7 @@
       node.replaceWith(holder);
     });
     S.main.querySelector(".section-heading span").textContent =
-      "Assigning to P" + (S.slot + 1) + " · Click a corner to switch";
+      "Picking for P" + (S.slot + 1);
     for (const card of S.grid.querySelectorAll("button")) {
       const sides = S.pick.flatMap((r, i) =>
         r.id === card.dataset.record ? ["P" + (i + 1)] : [],
@@ -957,6 +1187,30 @@
       E("h2", "", "SELECT A FIGHTER", c);
       return;
     }
+    const save = button(
+      saved.has(r.id) ? "★" : "☆",
+      () => {
+        if (saved.has(r.id)) saved.delete(r.id);
+        else saved.add(r.id);
+        try {
+          localStorage.setItem("arena.saved", JSON.stringify([...saved]));
+        } catch {}
+        c.parentElement.querySelectorAll(".save").forEach((node, side) => {
+          const on = saved.has(S.pick[side].id);
+          node.textContent = on ? "★" : "☆";
+          node.setAttribute("aria-pressed", String(on));
+        });
+        if (S.savedOnly) {
+          S.limit = 48;
+          drawCards();
+        }
+      },
+      c,
+      "save",
+    );
+    save.title = "Favourite " + r.name;
+    save.setAttribute("aria-label", save.title);
+    save.setAttribute("aria-pressed", String(saved.has(r.id)));
     portrait(r, c, "hero-portrait");
     const content = E("div", "fighter-info", undefined, c);
     E(
@@ -967,7 +1221,7 @@
         : r.rarity + " / " + r.element,
       content,
     );
-    E("h2", "fighter-name", r.name, content);
+    E("h2", "fighter-name", r.name, content).title = r.name;
     E("p", "saga-label", r.title, content);
     if (r.mode === "Saga Power") {
       E("small", "", "POWER LEVEL", content);
@@ -977,36 +1231,54 @@
       [
         ["HP", r.hp],
         ["ATK", r.atk],
-        ["DEF", r.def],
+        ...(r.def == null ? [] : [["DEF", r.def]]),
       ].forEach(([k, v]) => {
         let st = E("div", "", undefined, stats);
         E("small", "", k, st);
-        E("strong", "", v === null ? "—" : fmt(v), st);
+        E("strong", "", fmt(v), st).title = v.toLocaleString();
+        const max = Math.max(1, ...S.pick.map((p) => p[k.toLowerCase()]));
+        const meter = E("i", "stat-meter", "", st);
+        meter.style.width = (100 * v) / max + "%";
+        meter.title = k + " relative to the higher value in this pair";
       });
     }
     E("div", "exact", r.basis, content);
     button("PROFILE + SKILLS", () => showProfile(r), content, "profile-link");
   }
+  let saved = new Set();
+  try {
+    saved = new Set(JSON.parse(localStorage.getItem("arena.saved") || "[]"));
+  } catch {}
   function roster() {
     let hero = E("section", "selection-hero", undefined, S.main);
     panelFighter(S.pick[0], 0, hero);
     let vs = E("div", "versus", undefined, hero);
-    E("div", "eyebrow", "BUILD YOUR MATCHUP", vs);
+
     E("strong", "", "VS", vs);
-    E("p", "", "Choose your fighters", vs);
+
     button("SELECT STAGE  →", () => go("stages"), vs, "btn primary");
     panelFighter(S.pick[1], 1, hero);
     let strip = E("div", "section-heading", undefined, S.main);
-    E("h2", "", "SELECT CHARACTER", strip);
-    E(
-      "span",
-      "",
-      `Assigning to ${S.slot === 0 ? "P1 / Red" : "P2 / Blue"} · Click a corner to switch`,
-      strip,
-    );
+    E("h2", "", "SELECT FIGHTERS", strip);
+    E("span", "", "Picking for P" + (S.slot + 1), strip);
+    strip.querySelector("span").setAttribute("aria-live", "polite");
     const filters = E("div", "filters", undefined, S.main);
     let search = E("input", "search", undefined, filters);
-    search.placeholder = "Search character, title, category or move…";
+    search.placeholder = "Search fighters or moves";
+    const fav = button(
+      "★",
+      () => {
+        S.savedOnly = !S.savedOnly;
+        fav.setAttribute("aria-pressed", String(S.savedOnly));
+        S.limit = 48;
+        drawCards();
+      },
+      filters,
+      "btn outline fav-filter",
+    );
+    fav.title = "Show favourites only";
+    fav.setAttribute("aria-label", fav.title);
+    fav.setAttribute("aria-pressed", String(!!S.savedOnly));
     search.value = S.search;
     search.setAttribute("aria-label", "Search characters");
     search.oninput = () => {
@@ -1070,7 +1342,10 @@
       "RANDOM MATCH",
       () => {
         S.hp = null;
-        let rs = pool(),
+        const matches = filteredRows();
+        if (matches.length < 2)
+          return toast("Select at least two records with your filters.");
+        let rs = matches,
           i = Math.floor(Math.random() * rs.length),
           j = (i + 1 + Math.floor(Math.random() * (rs.length - 1))) % rs.length;
         S.pick = [rs[i], rs[j]];
@@ -1082,11 +1357,13 @@
     S.count = E("div", "count", "", S.main);
     S.grid = E("div", "roster-grid", undefined, S.main);
     S.more = E("div", "more", undefined, S.main);
+    lineupDock(hero);
     drawCards();
   }
-  function drawCards() {
-    let rows = pool().filter(
+  function filteredRows() {
+    return pool().filter(
       (r) =>
+        (!S.savedOnly || saved.has(r.id)) &&
         (S.series === "All series" || r.series === S.series) &&
         (S.saga === "All sagas" || r.title === S.saga) &&
         (S.rarity === "All rarities" || r.rarity === S.rarity) &&
@@ -1096,6 +1373,9 @@
             : r.basis.startsWith("Base"))) &&
         r.searchText.includes(S.search.toLowerCase()),
     );
+  }
+  function drawCards() {
+    const rows = filteredRows();
     const fragment = document.createDocumentFragment();
     S.more.textContent = "";
     S.count.textContent =
@@ -1146,7 +1426,7 @@
           "fighter-card " + (picked >= 0 ? "picked p" + (picked + 1) : ""),
         );
       b.dataset.record = r.id;
-      portrait(r, b);
+      portrait(r, E("div", "crop", "", b));
       const t = E("div", "card-text", undefined, b);
       E("b", "", r.name, t);
       E("small", "", r.title, t);
@@ -1163,13 +1443,26 @@
           r.element + " / " + (r.basis.startsWith("EZA") ? "EZA" : r.rarity),
           t,
         );
-      if (picked >= 0) E("span", "pick-badge", "P" + (picked + 1), b);
+      if (picked >= 0)
+        E(
+          "span",
+          "pick-badge",
+          S.pick.every((p) => p.id === r.id) ? "P1 / P2" : "P" + (picked + 1),
+          b,
+        );
       b.setAttribute("aria-label", r.name + " / " + r.title + " / " + r.basis);
       attachPeek(b, r, cardIndex);
     });
     S.grid.replaceChildren(fragment);
     if (!rows.length)
-      E("p", "", "No fighters match. Try another search or filter.", S.grid);
+      E(
+        "p",
+        "",
+        S.savedOnly
+          ? "No matching favourites. Star a fighter in either corner or change the filters."
+          : "No fighters match. Try another search or filter.",
+        S.grid,
+      );
     if (rows.length > S.limit)
       button(
         "NEXT 48  →",
@@ -1225,14 +1518,14 @@
   function stageScreen() {
     if (!navigator.connection?.saveData && !lowDevice) {
       // One small local module. No stage-specific images are prefetched.
-      import("./director.js").catch(() => {});
+      import("./director.js?v=2").catch(() => {});
     }
-    E("div", "eyebrow", "SET THE SCENE", S.main);
+
     E("h2", "screen-title", "SELECT STAGE", S.main);
     E(
       "p",
       "muted",
-      "Stages change the scenery. Your selected battle system decides the fight.",
+      "Scenery only · Stage choice has no effect on damage.",
       S.main,
     );
     let preview = E("div", "stage-preview", undefined, S.main);
@@ -1246,6 +1539,10 @@
         "",
         () => {
           S.stage = i;
+          if (
+            preview.querySelector(".landscape").classList.contains("stage" + i)
+          )
+            return;
           preview.querySelector(".landscape").remove();
           world(preview, i);
           label.querySelector("h2").textContent = s.name;
@@ -1280,6 +1577,11 @@
     const backdrop = E("div", "landscape stage" + idx, undefined, parent);
     backdrop.style.backgroundColor = stages[idx].sky;
     backdrop.setAttribute("aria-hidden", "true");
+    if (!parent.classList.contains("stage-mini")) {
+      parent.dataset.stage = idx;
+      if (!parent.querySelector(".atmosphere"))
+        E("div", "atmosphere", "", parent).setAttribute("aria-hidden", "true");
+    }
   }
   function fighter(parent, r, side) {
     let prof = profileFor(r);
@@ -1629,9 +1931,12 @@
     E("div", "arena-scrim", undefined, root);
     let hud = E("div", "hud", undefined, arena);
     S.bars = [];
+    S.trails = [];
     S.hpt = [];
     S.pick.forEach((r, i) => {
       let h = E("div", "health side" + i, undefined, hud);
+      const emblem = E("div", "emblem", "", h);
+      portrait(r, emblem);
       const title = E("b", "", r.name, h);
       title.title = r.name;
       if (fighterTechniques(r)) {
@@ -1639,6 +1944,7 @@
         title.setAttribute("aria-label", r.name);
       }
       let bar = E("div", "health-track", undefined, h);
+      S.trails.push(E("div", "health-trail", "", bar));
       S.bars.push(E("div", "health-fill", "", bar));
       S.hpt.push(
         E(
@@ -1781,7 +2087,7 @@
     E(
       "small",
       "",
-      "Custom deterministic rules, not the official games’ combat engine. Passive, leader, link and transformation text is reference-only. Base-character artwork may differ from the chosen form. Stage is cosmetic.",
+      "Damage is shown before the zero HP limit. The finishing hit can exceed the remaining HP. Custom deterministic rules, not the official games’ combat engine. Passive, leader, link and transformation text is reference-only. Base-character artwork may differ from the chosen form. Stage is cosmetic.",
       rules,
     );
   }
@@ -1797,7 +2103,29 @@
     if (!e) return;
     S.hp.push([e.turn, ...e.hp]);
     e.hp.forEach((v, i) => {
-      S.bars[i].style.transform = "scaleX(" + v / S.match.maxHp[i] + ")";
+      const ratio = v / S.match.maxHp[i];
+      const track = S.bars[i].parentElement;
+      const changed = v !== S.hp.at(-2)[i + 1];
+      if (changed && animate) {
+        animateNode(
+          track.closest(".health").querySelector(".emblem"),
+          [
+            { transform: "translateX(0)" },
+            { transform: "translateX(5px)", opacity: 0.45 },
+            { transform: "translateX(0)", opacity: 1 },
+          ],
+          { duration: 180 / S.speed },
+        );
+      }
+      track.classList.toggle("danger", ratio > 0 && ratio < 0.22);
+      S.trails[i].style.transitionDuration = animate
+        ? 360 / S.speed + "ms"
+        : "0ms";
+      S.trails[i].style.transitionDelay = animate
+        ? 120 / S.speed + "ms"
+        : "0ms";
+      S.bars[i].style.transform = S.trails[i].style.transform =
+        "scaleX(" + ratio + ")";
       S.hpt[i].textContent =
         v.toLocaleString("en-US", { maximumFractionDigits: 1 }) +
         " / " +
@@ -1828,6 +2156,8 @@
     S.main
       .querySelectorAll(".opening-moves select")
       .forEach((input) => (input.disabled = false));
+    const rules = S.main.querySelector(".type-toggle input");
+    if (rules) rules.disabled = false;
     S.finished = true;
     clock = null;
     S.round.textContent = String(S.index).padStart(2, "0");
@@ -1835,6 +2165,7 @@
     S.pause.textContent = "Ⅱ PAUSE";
     S.move.textContent = "";
     S.arena.classList.add("complete");
+    S.arena.classList.remove("decided");
     scene?.destroy();
     scene = null;
     stop();
@@ -1844,6 +2175,8 @@
       if (a.playState === "paused") a.play();
     });
     let winner = S.match.winner;
+    if (winner !== null) cue("win");
+    S.result.dataset.winner = winner === null ? "draw" : String(winner);
     S.banner.textContent = winner === null ? "DRAW" : "K.O.!";
     S.result.textContent = "";
     S.result.classList.remove("hidden");
@@ -1859,7 +2192,8 @@
       "",
       winner === null
         ? "DRAW / " + S.match.reason.toUpperCase()
-        : "WINNER / " + (winner === 0 ? "RED CORNER" : "BLUE CORNER"),
+        : "VICTORY   /   " +
+            (winner === 0 ? "P1 · RED CORNER" : "P2 · BLUE CORNER"),
       S.result,
     );
     E(
@@ -1877,10 +2211,21 @@
             " · " +
             S.index +
             " attacks · " +
-            fmt(S.match.events.at(-1).hp[winner]) +
+            S.match.events.at(-1).hp[winner].toLocaleString() +
             " HP remaining",
       S.result,
     );
+    const last = S.match.events.at(-1);
+    if (winner !== null) {
+      const line = E("div", "finisher", "", S.result);
+      E("span", "", "FINISHER", line);
+      E(
+        "b",
+        "",
+        last.move + " · " + last.damage.toLocaleString() + " damage",
+        line,
+      );
+    }
     button("REMATCH", () => battleScreenReset(), S.result, "btn primary");
     button(
       "VIEW MATCH ANALYSIS  →",
@@ -1893,89 +2238,65 @@
     S.start.disabled = false;
     S.start.textContent = "↻ REMATCH";
     S.skip.disabled = true;
-    S.history.unshift({
-      mode: S.mode,
-      a: S.pick[0].name,
-      b: S.pick[1].name,
-      winner: winner === null ? "Draw" : S.pick[winner].name,
-      turns: S.index,
-    });
-    S.history = S.history.slice(0, 20);
-  }
-  function addReplayCursor(panel, chart, x, y) {
-    const marker = chart.append("g").attr("aria-hidden", "true");
-    const guide = marker
-      .append("line")
-      .attr("y1", 16)
-      .attr("y2", 190)
-      .attr("stroke", "#ffffff88")
-      .attr("stroke-dasharray", "4 4");
-    const dots = marker
-      .selectAll("circle")
-      .data(
-        S.pick.map((record, side) => ({
-          side,
-          key: record.id + "-" + side,
-        })),
-        (d) => d.key,
-      )
-      .join("circle")
-      .attr("r", 6)
-      .attr("stroke", "white")
-      .attr("fill", (d) => (d.side ? "#46c9ef" : "#ff9842"));
-    const input = E("input", "scrub", undefined, panel);
-    input.type = "range";
-    input.min = "0";
-    input.max = String(S.hp.length - 1);
-    input.value = input.max;
-    input.setAttribute("aria-label", "Inspect attack number");
-    const readout = E("output", "readout", undefined, panel);
-    function inspect(turn) {
-      const values = S.hp[turn];
-      const attack = S.match.events[turn - 1];
-      guide.attr("x1", x(turn)).attr("x2", x(turn));
-      dots
-        .attr("cx", x(turn))
-        .attr("cy", (d) =>
-          y((values[d.side + 1] * 100) / S.match.maxHp[d.side]),
-        );
-      const label = attack
-        ? "Attack " +
-          turn +
-          " · " +
-          attack.move +
-          " · " +
-          attack.damage.toLocaleString() +
-          " damage"
-        : "Starting HP";
-      readout.textContent =
-        label +
-        "   /   " +
-        S.pick
-          .map(
-            (r, i) =>
-              "P" +
-              (i + 1) +
-              " " +
-              r.name +
-              "  " +
-              values[i + 1].toLocaleString() +
-              " HP",
-          )
-          .join("   ·   ");
-      input.setAttribute("aria-valuetext", readout.textContent);
+    if (S.replaying) {
+      S.review = S.replaying;
+      S.replaying = null;
+    } else {
+      // Live state is reset when Battle mounts. Keep the exact completed plan,
+      // including variant IDs, presentation choices and type rules, independently.
+      S.review = {
+        mode: S.mode,
+        stage: S.stage,
+        typeAdv: S.typeAdv,
+        pick: [...S.pick],
+        openers: [...openers],
+        match: S.match,
+        hp: S.hp,
+        turn: S.index,
+      };
+      S.history.unshift(S.review);
+      S.history.length = Math.min(S.history.length, 20);
     }
-    input.oninput = () => inspect(Number(input.value));
-    chart.on("click", (event) => {
-      input.value = Math.round(x.invert(d3.pointer(event, chart.node())[0]));
-      input.oninput();
-    });
-    inspect(Number(input.value));
   }
-
-  function intel() {
-    E("div", "eyebrow", "LOOK BEYOND THE KNOCKOUT", S.main);
-    E("h2", "screen-title", "SCOUTER INTELLIGENCE", S.main);
+  function replay(record) {
+    if (S.mode !== record.mode) {
+      S.mode = record.mode;
+      S.savedOnly = false;
+      S.search = "";
+      S.limit = 48;
+      S.series = "All series";
+      S.saga = "All sagas";
+      S.rarity = "All rarities";
+      S.variant = "All variants";
+    }
+    S.pick = [...record.pick];
+    S.slot = 0;
+    S.stage = record.stage;
+    S.typeAdv = record.typeAdv;
+    openers.splice(0, 2, ...record.openers);
+    go("battle");
+    S.match = record.match;
+    S.replaying = record;
+    startBattle();
+  }
+  function intel(analysis) {
+    E("h2", "screen-title", "SCOUTER", S.main);
+    if (S.history.length) {
+      S.releaseChart = analysis.review(
+        S.main,
+        S.history,
+        S.review,
+        stages,
+        (record) => {
+          S.review = record;
+        },
+        replay,
+      );
+    } else {
+      const hint = E("section", "chart-panel first-fight", undefined, S.main);
+      E("p", "", "Finish a battle to unlock the HP timeline and replay.", hint);
+      button("ENTER BATTLE →", () => go("battle"), hint, "btn primary");
+    }
     let cards = E("div", "intel-metrics", undefined, S.main);
     [
       ["DOKKAN VARIANTS", S.rows.filter((r) => r.mode === "Dokkan").length],
@@ -1993,8 +2314,8 @@
         "h3",
         "",
         S.mode === "Saga Power"
-          ? "MATCHUP POWER / LOGARITHMIC SCALE"
-          : "MATCHUP STATS / " + S.mode.toUpperCase(),
+          ? "CURRENT SELECTION / POWER"
+          : "CURRENT SELECTION / " + S.mode.toUpperCase(),
         p,
       );
       E(
@@ -2006,50 +2327,14 @@
         p,
       );
       if (S.mode === "Saga Power") {
-        let svg = d3
-            .select(p)
-            .append("svg")
-            .attr("viewBox", "0 0 1000 160")
-            .attr("class", "power-chart"),
-          max = Math.max(1, ...S.pick.map((x) => Math.log10(1 + x.power))),
-          x = d3.scaleLinear().domain([0, max]).range([240, 850]);
+        const max = Math.max(...S.pick.map((r) => Math.log10(1 + r.power)));
         S.pick.forEach((r, i) => {
-          svg
-            .append("text")
-            .attr("x", 0)
-            .attr("y", 40 + i * 55)
-            .attr("fill", "#fff")
-            .text(r.name.length > 28 ? r.name.slice(0, 28) + "…" : r.name);
-          svg
-            .append("rect")
-            .attr("x", 240)
-            .attr("y", 20 + i * 55)
-            .attr("height", 30)
-            .attr("width", x(Math.log10(1 + r.power)) - 240)
-            .attr("fill", i === 0 ? "#ff9842" : "#46c9ef");
-          svg
-            .append("text")
-            .attr("x", x(Math.log10(1 + r.power)) + 12)
-            .attr("y", 40 + i * 55)
-            .attr("fill", "#ffe5a0")
-            .text(fmt(r.power));
+          const line = E("div", "power-line", undefined, p);
+          E("b", "", "P" + (i + 1) + " · " + r.name + " / " + r.title, line);
+          E("strong", "", r.power.toLocaleString(), line);
+          const bar = E("div", "", undefined, line);
+          bar.style.width = (Math.log10(1 + r.power) / max) * 100 + "%";
         });
-        svg
-          .append("g")
-          .attr("transform", "translate(0,130)")
-          .call(
-            d3
-              .axisBottom(x)
-              .tickValues(
-                d3.range(
-                  0,
-                  Math.floor(max) + 1,
-                  Math.max(1, Math.ceil(max / 6)),
-                ),
-              )
-              .tickFormat((d) => d3.format("~s")(10 ** d - 1)),
-          )
-          .attr("color", "#afb2bd");
       } else {
         let grid = E("div", "stat-charts", undefined, p);
         [
@@ -2064,7 +2349,10 @@
               .append("svg")
               .attr("viewBox", "0 0 320 150")
               .attr("class", "power-chart"),
-            max = d3.max(S.pick, (d) => d[key]),
+            max = Math.max(
+              1,
+              d3.max(S.pick, (d) => d[key]),
+            ),
             x = d3.scaleLinear().domain([0, max]).nice().range([32, 260]);
           S.pick.forEach((r, i) => {
             svg
@@ -2100,53 +2388,8 @@
           E("p", "", `P${i + 1}: ${r.name} / ${r.title} / ${r.basis}`, detail);
         });
       }
-      if (S.hp && S.hp.length > 1) {
-        let hp = E("section", "chart-panel", undefined, S.main);
-        E("h3", "", "HEALTH THROUGH THE LAST FIGHT", hp);
-        let c = d3.select(hp).append("svg").attr("viewBox", "0 0 1000 240"),
-          xs = d3
-            .scaleLinear()
-            .domain([0, S.hp.at(-1)[0]])
-            .range([50, 950]),
-          ys = d3.scaleLinear().domain([0, 100]).range([190, 20]);
-        c.append("g")
-          .attr("transform", "translate(50,0)")
-          .call(d3.axisLeft(ys).ticks(5))
-          .attr("color", "#aaa");
-        c.append("g")
-          .attr("transform", "translate(0,190)")
-          .call(
-            d3
-              .axisBottom(xs)
-              .ticks(Math.min(10, S.index))
-              .tickFormat(d3.format("d")),
-          )
-          .attr("color", "#aaa");
-        [0, 1].forEach((i) =>
-          c
-            .append("path")
-            .attr("data-record", S.pick[i].id)
-            .datum(S.hp)
-            .attr("fill", "none")
-            .attr("stroke", i === 0 ? "#ff9842" : "#46c9ef")
-            .attr("stroke-width", 3)
-            .attr(
-              "d",
-              d3
-                .line()
-                .x((d) => xs(d[0]))
-                .y((d) => ys((100 * d[i + 1]) / S.match.maxHp[i])),
-            ),
-        );
-        addReplayCursor(hp, c, xs, ys);
-        E(
-          "small",
-          "",
-          "P1 orange · P2 cyan · Horizontal: attack number · Vertical: percentage of own starting HP",
-          hp,
-        );
-      }
     }
+    S.main.append(cards);
     let rank = E("section", "chart-panel", undefined, S.main);
     E(
       "h3",
@@ -2165,27 +2408,6 @@
         E("span", "", r.name + " / " + r.title + " / " + r.basis, row);
         E("strong", "", fmt(metric(r)), row);
       });
-    if (S.history.length) {
-      let history = E("section", "chart-panel", undefined, S.main);
-      E("h3", "", "SESSION MATCH HISTORY", history);
-      S.history.forEach((m) =>
-        E(
-          "p",
-          "",
-          m.mode +
-            " / " +
-            m.a +
-            " vs " +
-            m.b +
-            " → " +
-            m.winner +
-            " · " +
-            m.turns +
-            " attacks",
-          history,
-        ),
-      );
-    }
     let archive = E("section", "chart-panel", undefined, S.main);
     E("h3", "", "CHARACTER ARCHIVE / BASE-CHARACTER ARTWORK", archive);
     let gallery = E("div", "archive-grid", undefined, archive);
