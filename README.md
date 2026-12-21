@@ -15,7 +15,13 @@ The optional `.nojekyll` file disables Jekyll processing. If your file picker hi
 
 ## Local preview
 
-You can open index.html directly in a modern browser. If your browser restricts file-origin media, run `python -m http.server 8000` from this folder and open http://localhost:8000.
+The fight renderer and charts use dynamic imports. Serve the files over HTTP for local previews. Run `python -m http.server 8000` from this folder and open http://localhost:8000.
+
+## Battle playback
+
+Choose Auto, Cinematic, Balanced or Performance in the arena. Auto starts at Balanced or Performance and reduces effects during sustained frame pressure. The system reduced-motion setting takes precedence over the in-app toggle. Space controls playback when focus is outside a control. Escape closes the expanded view.
+
+In Scouter, use the slider or click the health chart to inspect individual attacks. Health percentages use each fighter’s starting HP. The readout shows the exact remaining values.
 
 ## Updating
 
@@ -32,7 +38,7 @@ Upload replacement files into the SAME paths and commit. Pages republishes from 
 
 ## Credits
 
-Fan-made Dragon Ball data visualization. Dragon Ball characters and related artwork belong to their respective owners; this project is not affiliated with the franchise or the official games. Character artwork was bundled from image URLs provided in dragon_ball_z_characters.csv (dragonball-api.com). The Shenron banner illustration was generated for this project. D3 v7 is bundled locally; see D3-LICENSE.txt.
+Fan-made Dragon Ball data visualization. Dragon Ball characters and related artwork belong to their respective owners; this project is not affiliated with the franchise or the official games. Character artwork was bundled from image URLs provided in dragon_ball_z_characters.csv (dragonball-api.com). The Shenron banner, four stage backgrounds and Goku/Vegeta pose atlas were generated for this project. Other fighters use their existing portraits or fallback illustrations. D3 v7 is bundled locally; see D3-LICENSE.txt.
 
 Data source filenames: dokkan_cards.csv, pettan_cards.csv, Dragon_Ball_Data_Set(1).csv, dragon_ball_z_characters.csv. No upstream dataset URL or redistribution license was supplied with the uploads.
 
