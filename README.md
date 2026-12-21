@@ -34,7 +34,7 @@ Upload replacement files into the SAME paths and commit. Pages republishes from 
 - Saga Power: 1,243 numeric power-level records. The duplicate source CSV is not counted twice.
 - Character metadata: 58 profiles. Ki/maxKi are original text, not mixed into combat. Original biographies are Spanish.
 - Custom deterministic simulation, not the official games' combat engine. Damage coefficients and optional type multipliers are displayed in the app. Passive/leader/link/transformation descriptions are reference-only.
-- Data is a bundled package-time snapshot. To refresh it, rebuild src/data.js from updated source files.
+- Data is a bundled package-time snapshot. To refresh it, rebuild src/data.js from updated source files, then run `node tools/pack-data.cjs` from the repository root. It verifies every field against the original and writes src/roster.bin. Publish both files together and update the roster.bin version in index.html and src/app.js along with the app.js version in index.html. Browsers without gzip streaming support or with a failed snapshot request use src/data.js.
 
 ## Credits
 

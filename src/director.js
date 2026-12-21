@@ -112,16 +112,18 @@ export function director(arena, fighters, quality, onBeat) {
   observer.observe(arena);
 
   function resize() {
+    const width = arena.clientWidth, height = arena.clientHeight;
+    if (w === width && h === height && level === quality()) return;
     lastEvent = null;
-    w = arena.clientWidth;
-    h = arena.clientHeight;
+    w = width;
+    h = height;
     floor = h * 0.85;
     size = Math.min(h * 0.48, w * 0.405);
     level = quality();
     if (!level) landscape.style.transform = "";
     const ratio = Math.min(
       window.devicePixelRatio || 1,
-      [0.55, 0.9, 1.5][level],
+      [w > 900 ? .46 : .65, .9, 1.5][level],
       Math.sqrt(1900000 / Math.max(1, w * h)),
     );
     canvas.width = Math.ceil(w * ratio);
@@ -403,7 +405,7 @@ export function director(arena, fighters, quality, onBeat) {
         (p.hurt && t > 0.58 && t < 0.76) ||
         (!p.attacking && t > 0.07 && t < 0.16));
     if (!visible) {
-      ghost.hidden = true;
+      if (!ghost.hidden) ghost.hidden = true;
       return;
     }
     if (!ghost.firstChild) {
@@ -417,7 +419,7 @@ export function director(arena, fighters, quality, onBeat) {
       ghost.hidden = false;
       ghost.dataset.pose = p.hurt ? "hurt" : "punch";
     }
-    ghost.style.height = size + "px";
+    if (ghost.style.height !== size + "px") ghost.style.height = size + "px";
     const phase = p.hurt
       ? ramp(t, 0.58, 0.76)
       : p.attacking
@@ -721,7 +723,7 @@ export function director(arena, fighters, quality, onBeat) {
         ")";
     // In performance mode retire the nearly transparent burst early. Keep
     // updating the rigs and HUD at display rate throughout the recovery.
-    const resting = !level && t > .87;
+    const resting = !level && (t > .83 || (rush && !kind && t < first && slip));
     if (!resting || !canvasClean) ctx.clearRect(0, 0, w, h);
     canvasClean = resting;
     for (const [i, p] of points.entries()) {
@@ -765,7 +767,8 @@ export function director(arena, fighters, quality, onBeat) {
       if ((fighter.style.opacity==="0")!==p.hidden) fighter.style.opacity = p.hidden ? "0" : "";
       if(level || !trails[i].hidden) trail(i,p,t,route);
       const shadow = shadows[i];
-      if (shadow.hidden !== p.hidden) shadow.hidden = p.hidden;
+      const hideShadow = p.hidden;
+      if (shadow.hidden !== hideShadow) shadow.hidden = hideShadow;
       shadow.style.transform =
         "translate3d(" +
         p.x +

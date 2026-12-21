@@ -1509,3 +1509,20 @@
 @keyframes champion-in {from {opacity:0;translate:-25% 0} to {opacity:1;translate:0 0}}
 @keyframes verdict-in {from {opacity:0;translate:0 7px} to {opacity:1;translate:0 0}}
 @keyframes champion-light {from {filter:brightness(1.6)} to {filter:brightness(1)}}
+
+/* Keep the static background and the transparent effects on separate layers. */
+#app .battlefield.fight-running {contain:layout paint}
+#app .fight-running .impact-layer {will-change:transform}
+#app[data-quality="performance"][data-page="battle"] .shenron-art {animation:none}
+#app .roster-grid .fighter-card {content-visibility:auto;contain-intrinsic-block-size:auto 100px}
+#app .fight-running .contact-shadow {will-change:transform}
+#app .combat-log {contain:layout paint}
+#app[data-quality="performance"] .fight-running .arena-vignette {
+  inset:0 0 auto;
+  height:34%;
+  background:linear-gradient(#020713cc,transparent)
+}
+@media (max-width:700px) {
+  #app .roster-grid .fighter-card {contain-intrinsic-block-size:auto 94px}
+}
+#app .live {min-width:176px;text-align:right}

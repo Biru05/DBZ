@@ -386,9 +386,11 @@
   function tick(now) {
     const dt = lastFrame == null ? 0 : now - lastFrame;
     lastFrame = now;
-    if (S.quality === "Auto" && dt > 0 && dt < 100 && canMove()) {
-      debt = Math.max(0, debt + (dt > 22 ? 2 : -1));
-      if (debt > 10 && autoLevel > 0) {
+    // Count missed refresh intervals. Intermittent dropped frames should
+    // also trigger a step down. Ignore suspensions and isolated long tasks.
+    if (S.quality === "Auto" && autoLevel > 0 && dt > 0 && dt < 100 && canMove()) {
+      debt = Math.max(0, debt + (dt > 23 ? Math.min(2, Math.round(dt / 16.67) - 1) : -0.06));
+      if (debt >= 3.5) {
         autoLevel--;
         debt = 0;
         applyQuality();
@@ -578,7 +580,7 @@
         })
         .catch(() => {}); // Keep the original poses if optional art fails.
     }
-    import("./director.js?v=7")
+    import("./director.js?v=8")
       .then((module) => {
         if (arena.isConnected && !S.finished)
           scene = module.director(arena, S.fighters, quality, beat => {
@@ -608,6 +610,7 @@
     S.pause.focus({ preventScroll: true });
     S.banner.textContent = "FIGHT!";
     S.log.replaceChildren();
+    debt = 0;
     clock = { turn: 0, time: 0 };
     schedule();
   }
@@ -759,7 +762,7 @@
   }
   function matchProfile(r) {
     const name = canon(r.name);
-    let exact = S.profiles.find((p) => canon(p.name) === name);
+    let exact = S.profiles.find((p) => p.canonical === name);
     if (exact) return exact;
     // A single portrait is misleading for teams and lookalikes.
     const subject = r.name.replace(/\([^)]*\)/g, " ");
@@ -773,12 +776,13 @@
       /\b(?:goku black|king vegeta|baby vegeta|goku jr|vegeta jr)\b/.test(name)
     )
       return null;
+    const subjectName = " " + name + " ";
     let hits = S.profiles.filter((p) =>
-      (" " + name + " ").includes(" " + canon(p.name) + " "),
+      subjectName.includes(" " + p.canonical + " "),
     );
     hits = hits.filter(
       (p) =>
-        !hits.some((q) => q !== p && canon(q.name).includes(canon(p.name))),
+        !hits.some((q) => q !== p && q.canonical.includes(p.canonical)),
     );
     return hits.length === 1 ? hits[0] : null;
   }
@@ -802,6 +806,7 @@
       img.src = golden(r) ? "assets/ss-" + prof.name + ".webp" : prof.asset;
       img.alt = golden(r) ? r.name : prof.name + " base-character artwork";
       img.decoding = "async";
+      if (cls === "hero-portrait") img.fetchPriority = "high";
       img.loading = cls === "hero-portrait" ? "eager" : "lazy";
       img.onerror = () => {
         img.style.display = "none";
@@ -1099,6 +1104,7 @@
       S.main.querySelector(".mode-bar").inert = true;
     }
     let foot = E("footer", "", undefined, root);
+    if (!S.rows.length) foot.style.visibility = "hidden";
     E(
       "span",
       "",
@@ -1221,6 +1227,7 @@
       const sides = S.pick.flatMap((r, i) =>
         r.id === card.dataset.record ? ["P" + (i + 1)] : [],
       );
+      if (!sides.length && !card.classList.contains("picked")) continue;
       card.className =
         "fighter-card" +
         (sides.length ? " picked " + sides[0].toLowerCase() : "");
@@ -1426,6 +1433,7 @@
     drawCards();
   }
   function filteredRows() {
+    const query = S.search.toLowerCase().replace(/android #/g,"android ");
     return pool().filter(
       (r) =>
         (!S.savedOnly || saved.has(r.id)) &&
@@ -1437,11 +1445,15 @@
           (S.variant === "EZA only"
             ? r.basis.startsWith("EZA")
             : r.basis.startsWith("Base"))) &&
-        r.searchText.includes(S.search.toLowerCase().replace(/android #/g,"android ")),
+        r.searchText.includes(query),
     );
   }
   function drawCards() {
     const rows = filteredRows();
+    const visibleRows = rows.slice(S.limit - 48, S.limit);
+    const pageKey = [S.savedOnly,S.limit,rows.length,...visibleRows.map(r=>r.id)].join("|");
+    if (S.grid.dataset.pageKey === pageKey) return;
+    S.grid.dataset.pageKey = pageKey;
     const fragment = document.createDocumentFragment();
     S.more.textContent = "";
     S.count.textContent =
@@ -1453,7 +1465,7 @@
           ? "Pettan supplies no defense stat; only HP and Attack affect combat."
           : "Same character in different sagas has separate power values.");
     hidePeek();
-    rows.slice(S.limit - 48, S.limit).forEach((r, cardIndex) => {
+    visibleRows.forEach((r, cardIndex) => {
       let picked = S.pick.findIndex((x) => x && x.id === r.id),
         b = button(
           "",
@@ -1584,7 +1596,7 @@
   function stageScreen() {
     if (!navigator.connection?.saveData && !lowDevice) {
       // One small local module. No stage-specific images are prefetched.
-      import("./director.js?v=7").catch(() => {});
+      import("./director.js?v=8").catch(() => {});
     }
 
     E("h2", "screen-title", "SELECT STAGE", S.main);
@@ -1936,7 +1948,7 @@
         scene?.reset();
         activeAnimations.forEach((a) => a.cancel());
         while (S.index < S.match.events.length) step(false);
-        S.log.scrollTop = S.log.scrollHeight;
+        scrollLog(S.log);
         finish();
       },
       controls,
@@ -1967,6 +1979,8 @@
       S.quality,
       (value) => {
         S.quality = value;
+        debt = 0;
+        if (value === "Auto") autoLevel = lowDevice ? 0 : 1;
         applyQuality();
       },
     );
@@ -2030,6 +2044,12 @@
     startBattle();
   }
 
+  // Read the log height before the next frame writes fighter transforms.
+  function scrollLog(log) {
+    requestAnimationFrame(() => {
+      if (log.isConnected) log.scrollTop = log.scrollHeight;
+    });
+  }
   function step(animate) {
     const e = S.match.events[S.index++];
     if (!e) return;
@@ -2038,7 +2058,9 @@
       const ratio = v / S.match.maxHp[i];
       const track = S.bars[i].parentElement;
       const changed = v !== S.hp.at(-2)[i + 1];
-      if (changed && animate) {
+      // Skipping still records every attack but only paints the final HUD.
+      if (animate ? !changed : S.index !== S.match.events.length) return;
+      if (animate) {
         animateNode(
           track.closest(".health").querySelector(".emblem"),
           [
@@ -2079,7 +2101,7 @@
       S.log,
     );
     if (animate) {
-      S.log.scrollTop = S.log.scrollHeight;
+      scrollLog(S.log);
       hitFeedback(e);
     }
   }
@@ -2407,8 +2429,40 @@
       note,
     );
   }
+  // Packed columns preserve the original strings, including stat slots and IDs.
+  // The standalone script also works in browsers without streaming decompression.
+  async function loadSnapshot() {
+    if (window.DRAGONBALL_DATA) return window.DRAGONBALL_DATA;
+    if (location.protocol !== "file:" && "DecompressionStream" in window) {
+      const request = new AbortController();
+      const timer = setTimeout(() => request.abort(), 12000);
+      try {
+        const response = await fetch("src/roster.bin?v=8", {signal:request.signal});
+        if (!response.ok) throw Error("Snapshot unavailable");
+        const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
+        const {columns, profiles} = await new Response(stream).json();
+        const records = Array.from({length:columns[0][1].length}, () => ({}));
+        for (const [key, values, dictionary] of columns) {
+          if (values.length !== records.length) throw Error("Snapshot mismatch");
+          for (let i=0; i<values.length; i++)
+            records[i][key] = dictionary ? dictionary[values[i]] : values[i];
+        }
+        return {records,profiles};
+      } catch {
+        // Missing, timed out or incomplete download. Retry with the source.
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    return new Promise((resolve) => {
+      const source = document.createElement("script");
+      source.onload = source.onerror = () => resolve(window.DRAGONBALL_DATA);
+      source.src = "src/data.js";
+      document.head.append(source);
+    });
+  }
   async function boot() {
-    const payload = window.DRAGONBALL_DATA;
+    const payload = await loadSnapshot();
     if (
       !payload ||
       !Array.isArray(payload.records) ||
@@ -2419,10 +2473,15 @@
       );
     const [rows, profiles] = [payload.records, payload.profiles];
     const asText = (v) => (v == null ? "" : String(v));
+    const categories = new Map();
     const textList = (v) => {
+      if (categories.has(v)) return categories.get(v);
+      if (!v || !v.startsWith("[")) return asText(v);
       try {
         const a = JSON.parse(v);
-        return Array.isArray(a) ? a.join(", ") : asText(v);
+        const text = Array.isArray(a) ? a.join(", ") : asText(v);
+        categories.set(v, text);
+        return text;
       } catch {
         return asText(v);
       }
@@ -2458,6 +2517,7 @@
       .sort((a, b) => Number(a.id) - Number(b.id));
     S.profiles = profiles.map((p) => ({
       name: asText(p.Name),
+      canonical: canon(asText(p.Name)),
       ki: asText(p.Ki_Raw),
       maxKi: asText(p.Max_Ki_Raw),
       race: asText(p.Race),
@@ -2479,7 +2539,15 @@
       minute: "2-digit",
     });
     S.pick = defaults();
-    render();
+    // Hydrate the shell without restarting the banner, audio controls or focus.
+    root.querySelector("nav").inert = false;
+    root.querySelector(".live").textContent = "● " + S.rows.length.toLocaleString() + " BATTLE RECORDS";
+    S.main.querySelector(".mode-bar").inert = false;
+    S.main.querySelector(".skeleton").remove();
+    S.main.removeAttribute("aria-busy");
+    root.querySelector("footer").style.visibility = "";
+    root.querySelector("footer span:last-child").textContent = "Loaded " + S.loaded + " · Fan-made power simulation";
+    roster();
   }
 
   document.addEventListener("keydown", (e) => {
