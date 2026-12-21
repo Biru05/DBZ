@@ -246,7 +246,14 @@
     }
     clock.time += Math.min(80, dt) * S.speed;
     const event = S.match.events[clock.turn];
-    const duration = event.superHit ? 1640 : 1050;
+    const duration =
+      event.technique === "spirit"
+        ? 1900
+        : event.superHit
+          ? 1640
+          : event.technique
+            ? 1420
+            : 1050;
     const t = Math.min(1, clock.time / duration);
     const final = clock.turn === S.match.events.length - 1;
     if (clock.turn === 0 && t > 0.23 && S.banner.textContent === "FIGHT!")
@@ -267,7 +274,7 @@
         S.cut.classList.remove("hidden");
       }
     }
-    if (t > 0.32) S.cut.classList.add("hidden");
+    if (t > (event.technique ? 0.16 : 0.32)) S.cut.classList.add("hidden");
     if (canMove()) scene?.frame(event, t, final);
     if (t >= 0.55 && S.index === clock.turn) {
       step(true);
@@ -315,6 +322,16 @@
       sprite.setAttribute("transform", i ? "scale(-1 1)" : "");
       return rig;
     });
+    if (S.match.events.some((e) => e.technique)) {
+      const art = new Image();
+      art.src = "assets/techniques.webp";
+      art
+        .decode()
+        .then(() => {
+          if (arena.isConnected) arena.classList.add("techniques-ready");
+        })
+        .catch(() => {}); // Keep the original poses if optional art fails.
+    }
     import("./director.js")
       .then((module) => {
         if (arena.isConnected && !S.finished)
@@ -332,6 +349,9 @@
       return;
     }
     if (clock) return;
+    S.main
+      .querySelectorAll(".opening-moves select")
+      .forEach((input) => (input.disabled = true));
     S.start.disabled = true;
     S.pause.disabled = false;
     S.arena.classList.add("fight-running");
@@ -395,7 +415,7 @@
     S.expand.textContent = S.expanded ? "↙ COLLAPSE ARENA" : "↗ EXPAND ARENA";
     S.expand.setAttribute("aria-pressed", String(S.expanded));
     root
-      .querySelectorAll("header,footer,.mode-bar,.battle-below")
+      .querySelectorAll("header,footer,.mode-bar,.battle-below,.opening-moves")
       .forEach((node) => {
         node.inert = S.expanded;
       });
@@ -583,6 +603,11 @@
           : `HP ${r.hp.toLocaleString()} · Attack ${r.atk.toLocaleString()} · Defense ${r.def === null ? "not supplied" : r.def.toLocaleString()} · Type ${r.element || "—"}`,
         box,
       );
+    }
+    const moves = fighterTechniques(r);
+    if (moves) {
+      E("h3", "", "ARENA TECHNIQUES", box);
+      E("p", "", moves.map(([title]) => title).join(" · "), box);
     }
     if (r.superAttack) {
       E("h3", "", "SUPER ATTACK", box);
@@ -1424,9 +1449,112 @@
     );
     return g;
   }
+  // Choreography is applied after the engine has resolved every turn.
+  const techniques = {
+    Goku: [
+      ["Kaioken Rush", "kaioken", /kaio.?ken.*(?:rush|attack)/i],
+      [
+        "Instant Transmission Kamehameha",
+        "warp",
+        /instant transmission.*kamehameha/i,
+      ],
+      ["Spirit Bomb", "spirit", /spirit bomb/i],
+      ["Dragon Fist", "dragon", /dragon (?:twin )?fist/i],
+      ["Kamehameha", "kame", /kamehameha/i],
+    ],
+    Vegeta: [
+      ["Victory Rush", "victory", /victory rush/i],
+      ["Galick Gun", "galick", /galick (?:gun|beam)/i],
+      ["Final Flash", "flash", /final flash/i],
+      ["Final Impact", "impact", /final impact/i],
+      ["Big Bang Attack", "bang", /big bang attack/i],
+    ],
+  };
+  const openers = [{}, {}];
+  function fighterTechniques(record) {
+    const name = profileFor(record)?.name;
+    if (!Object.hasOwn(techniques, name)) return null;
+    // Exclude team cards, lookalikes and records that only mention the fighter.
+    if (
+      /&|\/|\b(?:black|jr|baby|king|duplicate|ginyu|clone|and)\b/i.test(
+        record.name,
+      )
+    )
+      return null;
+    const base = record.name.split("(")[0].trim();
+    if (
+      !/^(?:(?:super|full|power|saiyan|god|ss|evolved|majin|[234]) )*(?:goku|vegeta)$/i.test(
+        base,
+      )
+    )
+      return null;
+    return techniques[name];
+  }
+  function choreograph(plan, sets) {
+    const queues = sets.map((moves, i) => {
+      if (!moves) return null;
+      const opener = openers[i];
+      const start =
+        opener.id === S.pick[i].id
+          ? moves.findIndex(([name]) => name === opener.move)
+          : -1;
+      return start > 0
+        ? moves.slice(start).concat(moves.slice(0, start))
+        : [...moves];
+    });
+    for (const event of plan.events) {
+      const queue = queues[event.attacker];
+      if (!queue) continue;
+      // Keep recorded supers verbatim, including variation and skill-level labels.
+      const recorded = event.superHit && S.pick[event.attacker].superAttack;
+      const chosen = recorded
+        ? sets[event.attacker].find(([, , pattern]) => pattern.test(recorded))
+        : queue[0];
+      if (!chosen) continue;
+      event.technique = chosen[1];
+      if (!recorded) event.move = chosen[0];
+      queue.splice(queue.indexOf(chosen), 1);
+      queue.push(chosen);
+    }
+    return plan;
+  }
+  function openingControls(sets) {
+    if (!sets.some(Boolean) || S.match.events[0]?.attacker === 2) return;
+    const panel = E("div", "opening-moves", undefined, S.main);
+    E("strong", "", "Opening moves", panel);
+    sets.forEach((moves, i) => {
+      if (!moves) return;
+      const record = S.pick[i];
+      const label = E("label", "", undefined, panel);
+      label.dataset.side = String(i);
+      const name = "P" + (i + 1) + " · " + profileFor(record).name;
+      E("span", "", name, label);
+      const chosen = openers[i].id === record.id ? openers[i].move : null;
+      const input = select(
+        label,
+        ["Auto", ...moves.map(([title]) => title)],
+        chosen || "Auto",
+        (value) => {
+          openers[i] = { id: record.id, move: value };
+          if (!clock && !S.finished)
+            S.match = choreograph(
+              BattleEngine.plan(...S.pick, { typeAdv: S.typeAdv }),
+              sets,
+            );
+        },
+      );
+      input.setAttribute("aria-label", name + " opening move");
+    });
+    E("small", "", "Changes the animation only. Stats decide damage.", panel);
+  }
+
   function battleScreen() {
     let [a, b] = S.pick;
-    S.match = BattleEngine.plan(a, b, { typeAdv: S.typeAdv });
+    const sets = S.pick.map(fighterTechniques);
+    S.match = choreograph(
+      BattleEngine.plan(a, b, { typeAdv: S.typeAdv }),
+      sets,
+    );
     S.finished = false;
     S.index = 0;
     S.paused = false;
@@ -1562,6 +1690,7 @@
     S.expand = button("↗ EXPAND ARENA", toggleArena, controls, "btn outline");
     S.expand.setAttribute("aria-pressed", "false");
     button("← CHANGE FIGHTERS", () => go("roster"), controls, "btn outline");
+    openingControls(sets);
     let below = E("div", "battle-below", undefined, S.main),
       log = E("section", "log-panel", undefined, below);
     E("h3", "", "LIVE COMBAT LOG", log);
@@ -1649,6 +1778,9 @@
   }
   function finish() {
     if (S.finished) return;
+    S.main
+      .querySelectorAll(".opening-moves select")
+      .forEach((input) => (input.disabled = false));
     S.finished = true;
     clock = null;
     S.round.textContent = String(S.index).padStart(2, "0");

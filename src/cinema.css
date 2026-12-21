@@ -805,3 +805,71 @@
     letter-spacing: 0;
   }
 }
+
+/* Extra poses only replace the base sheet once their image has decoded. */
+.techniques-ready .rig[data-frame] .pose {
+  background-image: url("../assets/techniques.webp");
+}
+.techniques-ready .rig[data-frame="0"] .pose {
+  background-position-x: 0;
+}
+.techniques-ready .rig[data-frame="1"] .pose {
+  background-position-x: 33.3333%;
+}
+.techniques-ready .rig[data-frame="2"] .pose {
+  background-position-x: 66.6667%;
+}
+.techniques-ready .rig[data-frame="3"] .pose {
+  background-position-x: 100%;
+}
+#app .opening-moves {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  padding: 10px 16px;
+  margin: 0 0 12px;
+  background: var(--plate);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+}
+.opening-moves strong {
+  font-size: 14px;
+}
+.opening-moves label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--sun);
+}
+.opening-moves label[data-side="1"] {
+  color: var(--ice);
+}
+#app .opening-moves select {
+  max-width: 230px;
+  text-overflow: ellipsis;
+}
+.opening-moves small {
+  font-size: 12px;
+  color: #d6dfeb;
+}
+#app.arena-expanded .opening-moves {
+  display: none;
+}
+@media (max-width: 650px) {
+  .opening-moves label {
+    width: 100%;
+    justify-content: space-between;
+  }
+  #app .opening-moves select {
+    max-width: 59%;
+    min-width: 0;
+  }
+  #app .move-caption {
+    width: 94%;
+    padding: 6px 8px;
+    overflow-wrap: anywhere;
+  }
+}
