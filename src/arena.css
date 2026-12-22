@@ -1526,3 +1526,7 @@
   #app .roster-grid .fighter-card {contain-intrinsic-block-size:auto 94px}
 }
 #app .live {min-width:176px;text-align:right}
+#app .brand .franchise {display:block;font:bold 10px/1.1 system-ui;letter-spacing:.15em;color:#ffd27a}
+#app .brand h1 {color:#eff4ff;letter-spacing:.025em;line-height:1.05}
+#app .brand small {letter-spacing:.055em}
+@media(max-width:700px){#app .brand small {display:none}}

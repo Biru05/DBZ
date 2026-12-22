@@ -1023,8 +1023,9 @@
     const brand = E("div", "brand", undefined, header);
     E("span", "ball", "★", brand);
     const title = E("div", "", undefined, brand);
-    E("h1", "", "Dragon ball Z", title);
-    E("small", "", "BATTLE ARENA", title);
+    E("span", "franchise", "DRAGON BALL Z", title);
+    E("h1", "", "BATTLEVERSE", title);
+    E("small", "", "Battle simulator • Combat analytics", title);
     let nav = E("nav");
     [
       ["roster", "01  FIGHTERS"],
