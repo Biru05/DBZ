@@ -1643,3 +1643,62 @@
   #app header .volume {width:44px}
 }
 @media(max-width:360px){#app header .header-orbs {gap:3px}}
+
+/* Stage weather and reflected energy */
+#app .impact-light {
+  position:absolute; top:0; left:0; width:min(58%,540px); aspect-ratio:1.3;
+  background:radial-gradient(ellipse,currentColor,transparent 69%);
+  pointer-events:none; opacity:0; will-change:transform,opacity;
+}
+#app [data-stage="0"] .atmosphere:after {
+  background:radial-gradient(ellipse at 38% 72%,#ff993f8a,transparent 31%),
+    radial-gradient(ellipse at 72% 77%,#ffbe604a,transparent 37%);
+  animation:desert-haze 8s ease-in-out infinite alternate;
+}
+#app [data-stage="1"] .atmosphere:after {
+  background:repeating-linear-gradient(112deg,transparent 0 10%,#b6ffe720 14%,transparent 19%),
+    radial-gradient(ellipse at 48% 18%,#81ffcd85,transparent 40%);
+  animation:namek-light 10s ease-in-out infinite alternate;
+}
+#app [data-stage="2"] .atmosphere:before {
+  background:linear-gradient(130deg,transparent 47%,#fff7cead 49% 51%,transparent 53%) 0 0/137px 95px,
+    linear-gradient(48deg,transparent 47%,#ff958494 49% 51%,transparent 53%) 0 0/223px 109px;
+  mask-image:radial-gradient(ellipse 3px 5px,#000 70%,transparent 100%);
+  mask-size:137px 95px;
+  animation:petal-fall 9s linear infinite;
+}
+#app [data-stage="3"] .atmosphere:after {
+  background:repeating-linear-gradient(112deg,transparent 0 19px,#cee9ff54 20px,transparent 21px 39px);
+  mask-image:repeating-linear-gradient(165deg,transparent 0 34px,#000 39px,transparent 63px);
+  animation:ruin-rain .9s linear infinite;
+}
+#app .stage-preview .landscape {animation:stage-pan 15s ease-in-out infinite alternate}
+#app .battlefield:is(.is-paused,.complete) .atmosphere:before,
+#app .battlefield:is(.is-paused,.complete) .atmosphere:after {animation-play-state:paused}
+@keyframes stage-pan {from{transform:scale(1.02)}to{transform:scale(1.085) translateX(-1%)}}
+@keyframes desert-haze {from{transform:translateX(-9%);opacity:.35}to{transform:translateX(9%);opacity:.8}}
+@keyframes namek-light {from{transform:translateX(-5%);opacity:.45}to{transform:translateX(7%);opacity:.85}}
+@keyframes petal-fall {from{transform:translate(-6%,-12%);opacity:0}20%,80%{opacity:.8}to{transform:translate(7%,12%);opacity:0}}
+@keyframes ruin-rain {from{transform:translate(2%,-13%);opacity:0}15%,85%{opacity:.55}to{transform:translate(-2%,13%);opacity:0}}
+#app .victory-meter {display:flex;align-items:center;gap:12px;margin:10px 0 15px;color:var(--victor);font:700 12px system-ui}
+#app .victory-track {flex:1;overflow:hidden;background:#030813;border:1px solid #ffffff38;height:10px;transform:skewX(-18deg)}
+#app .victory-fill {height:100%;background:linear-gradient(90deg,var(--victor),#fff);transform-origin:left}
+#app .result.reveal {animation:reveal-winner .52s cubic-bezier(.18,.8,.22,1) both}
+#app .reveal .victory-fill {animation:reveal-health .58s .22s ease-out backwards}
+#app .result.reveal h2 {animation:verdict-in .36s .09s ease-out backwards}
+#app .result.reveal:after {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(108deg,transparent 37%,var(--victor) 49%,transparent 56%);
+  animation:winner-sheen .85s ease-out both;
+}
+@keyframes reveal-winner {
+  from{opacity:0;transform:translate(-50%,-48%) scale(.91)}
+  75%{opacity:1;transform:translate(-50%,-50%) scale(1.015)}
+  to{transform:translate(-50%,-50%) scale(1)}
+}
+@keyframes reveal-health {from{transform:scaleX(0)}}
+@keyframes winner-sheen {from{transform:translateX(-80%);opacity:0}42%{opacity:.16}to{transform:translateX(85%);opacity:0}}
+#app .result {overflow-x:hidden}
+#app.motion-off .result:after,#app[data-quality="performance"] .result:after {display:none}
+#app[data-quality="performance"] .stage-preview .landscape {animation:none}
+@media(prefers-reduced-motion:reduce){#app .result:after {display:none}}

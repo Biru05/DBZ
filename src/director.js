@@ -72,7 +72,7 @@ function movementPlan(events, builds, styles) {
   });
 }
 
-export function director(arena, fighters, quality, onBeat) {
+export function director(arena, fighters, quality) {
   const canvas = document.createElement("canvas");
   canvas.className = "impact-layer";
   canvas.setAttribute("aria-hidden", "true");
@@ -80,12 +80,16 @@ export function director(arena, fighters, quality, onBeat) {
   const ctx = canvas.getContext("2d");
   const landscape = arena.querySelector(".landscape");
   let w, h, floor, size, level;
+  const light = document.createElement("div");
+  light.className = "impact-light";
+  light.setAttribute("aria-hidden","true");
+  arena.insertBefore(light,arena.querySelector(".cast"));
   const builds = fighters.map(f=>f.dataset.build);
   const shade = document.createElement("div");
   shade.className = "focus-shade";
   shade.setAttribute("aria-hidden","true");
   arena.insertBefore(shade,canvas);
-  let lastEvent, lastTime, lastShade, soundTurn, nextBeat;
+  let lastEvent, lastTime, lastShade;
   const stage = Number(arena.dataset.stage) || 0;
   const dust = ["#ffbc69","#91ffcd","#fff0c1","#adcee1"][stage];
   // Deterministic trajectories keep debris fixed during hit stop and pause.
@@ -448,6 +452,7 @@ export function director(arena, fighters, quality, onBeat) {
   function reset() {
     lastEvent=null;
     shade.style.opacity="0";
+    light.style.opacity="0";
     lastShade=null;
     arena.classList.remove("power-shot");
     ctx.clearRect(0, 0, w, h);
@@ -711,12 +716,7 @@ export function director(arena, fighters, quality, onBeat) {
     }
     const route = routes[e.turn - 1];
     const { actor, clash, rush, warp } = route;
-    if (soundTurn !== e) { soundTurn=e; nextBeat=0; }
     const { first, second, slip } = route;
-    if (rush && nextBeat<2 && t >= (nextBeat ? second : first)) {
-      if (t<.53) onBeat?.(!nextBeat && slip ? "slip" : "parry");
-      nextBeat++;
-    }
     const kind = e.technique;
     const wave = e.superHit || e.move === "Energy wave" || (kind && !rush);
     const color = palette[kind] || colors[e.attacker] || "#ffe6a3";
@@ -762,6 +762,7 @@ export function director(arena, fighters, quality, onBeat) {
     }
     // In performance mode retire the nearly transparent burst early. Keep
     // updating the rigs and HUD at display rate throughout the recovery.
+    if (!level && light.style.opacity !== "0") light.style.opacity = "0";
     const resting = !level && (t > .83 || (rush && !kind && t < first && slip));
     if (!resting || !canvasClean) ctx.clearRect(0, 0, w, h);
     canvasClean = resting;
@@ -850,6 +851,20 @@ export function director(arena, fighters, quality, onBeat) {
     const victim = points[1 - actor];
     const target = clash ? w * 0.5 : victim.x;
     const targetY = clash ? floor - size * 0.63 : victim.y;
+    // Pool a single soft light behind the cast. It tracks the projectile
+    // before contact and briefly illuminates the ground on impact.
+    if (level) {
+      const source = points[actor];
+      const brightness = t < .55
+        ? (wave ? .46 : .21) * charge * (source.hidden ? 0 : 1)
+        : (final ? .92 : .66) * (1-after)**2;
+      const x = clash ? w/2 : mix(source.x + source.dir*size*.27,target,strike);
+      const y = mix(source.y,targetY,strike);
+      light.style.color = color;
+      light.style.opacity = String(Math.round(brightness*32)/32);
+      light.style.transform = "translate3d("+x+"px,"+y+"px,0) translate(-50%,-50%) scale("+
+        (.6 + .42*charge + .45*impact + (final ? .32 : 0))+")";
+    }
     for (const [i, p] of points.entries()) {
       if (!p.attacking) continue;
       if (warp && p.hidden) {
@@ -965,6 +980,7 @@ export function director(arena, fighters, quality, onBeat) {
       bounds.disconnect();
       observer.disconnect();
       shade.remove();
+      light.remove();
       arena.classList.remove("power-shot");
       canvas.remove();
       shadows.forEach((shadow) => shadow.remove());

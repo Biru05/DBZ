@@ -302,6 +302,7 @@
     }
     if (t >= 1) {
       if (final) {
+        S.arena.classList.add("played");
         finish();
         return;
       }
@@ -421,7 +422,7 @@
         })
         .catch(() => {}); // Keep the original poses if optional art fails.
     }
-    import("./director.js?v=9")
+    import("./director.js?v=14")
       .then((module) => {
         if (arena.isConnected && !S.finished)
           scene = module.director(arena, S.fighters, quality);
@@ -1443,7 +1444,7 @@
   function stageScreen() {
     if (!navigator.connection?.saveData && !lowDevice) {
       // One small local module. No stage-specific images are prefetched.
-      import("./director.js?v=9").catch(() => {});
+      import("./director.js?v=14").catch(() => {});
     }
 
     E("h2", "screen-title", "SELECT STAGE", S.main);
@@ -1465,11 +1466,18 @@
         () => {
           S.stage = i;
           if (
-            preview.querySelector(".landscape").classList.contains("stage" + i)
+            preview.querySelector(".landscape:not(.outgoing)").classList.contains("stage" + i)
           )
             return;
-          preview.querySelector(".landscape").remove();
+          preview.querySelector(".outgoing")?.remove();
+          const previous = preview.querySelector(".landscape");
+          previous.classList.add("outgoing");
           world(preview, i);
+          const next = preview.querySelector(".landscape:not(.outgoing)");
+          preview.insertBefore(previous, next);
+          const fade = animateNode(next, [{opacity:0}, {opacity:1}], {duration:320});
+          if (fade) fade.finished.then(() => previous.remove(), () => previous.remove());
+          else previous.remove();
           label.querySelector("h2").textContent = s.name;
           label.querySelector("p").textContent = s.sub;
           grid.querySelectorAll("button").forEach((item, index) => {
@@ -2054,6 +2062,12 @@
     );
     const last = S.match.events.at(-1);
     if (winner !== null) {
+      const ratio = last.hp[winner] / S.match.maxHp[winner];
+      const meter = E("div", "victory-meter", "", S.result);
+      const track = E("div", "victory-track", "", meter);
+      E("div", "victory-fill", "", track).style.width = (ratio * 100) + "%";
+      const percent = ratio < .0001 ? "<0.01" : (ratio*100).toLocaleString("en-US",{maximumFractionDigits:2});
+      E("strong", "", percent + "% HP", meter);
       const line = E("div", "finisher", "", S.result);
       E("span", "", "FINISHER", line);
       E(
@@ -2062,6 +2076,9 @@
         last.move + " · " + last.damage.toLocaleString() + " damage",
         line,
       );
+    }
+    if (winner !== null && canMove() && S.speed === 1 && S.arena.classList.contains("played")) {
+      S.result.classList.add("reveal");
     }
     button("REMATCH", () => battleScreenReset(), S.result, "btn primary");
     button(
