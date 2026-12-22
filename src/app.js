@@ -490,7 +490,7 @@
       const label = E(
         "div",
         "hit-number hit" + i,
-        "−" + e.damage.toLocaleString(),
+        "−" + fmt(e.hpLost[i]) + " HP",
         S.arena,
       );
       const mark = scene?.marks[i];
@@ -1042,7 +1042,7 @@
     try {
       const [, analysis] = await Promise.all([
         window.d3 || import("./d3.min.js"),
-        import("./analysis.js?v=21"),
+        import("./analysis.js?v=22"),
       ]);
       if (!page.isConnected) return;
       pending.remove();
@@ -2062,7 +2062,7 @@
       E(
         "p",
         "",
-        "Start HP comes from the selected record. Higher Attack takes the first turn; Attack ties use P1 initiative. Normal damage = max(1, round((0.32 × Attack − 0.10 × opponent Defense) × super multiplier × type multiplier)).",
+        "Start HP comes from the selected record. Higher Attack goes first. Ties use starting HP, then Defense, then enabled type advantage, then Evolution target Attack and Defense. If still tied, both fighters strike together. Normal damage = max(1, round((0.32 × Attack − 0.10 × opponent Defense) × super multiplier × type multiplier)).",
         rules,
       );
       E(
@@ -2083,7 +2083,7 @@
     E(
       "small",
       "",
-      "Damage is shown before the zero HP limit. The finishing hit can exceed the remaining HP. Custom deterministic rules, not the official games’ combat engine. Passive, leader, link and transformation text is reference-only. Base-character artwork may differ from the chosen form. Stage is cosmetic.",
+      "Damage is calculated before the zero HP limit. HP lost is capped at the target’s remaining HP. Any excess is overkill. Custom deterministic rules, not the official games’ combat engine. Passive, leader, link and transformation text is reference-only. Base-character artwork may differ from the chosen form. Stage is cosmetic.",
       rules,
     );
   }
@@ -2142,13 +2142,12 @@
     S.move.textContent =
       e.move.toUpperCase() +
       " / " +
-      fmt(e.damage) +
-      " DAMAGE" +
+      BattleEngine.damageLabel(e, fmt).toUpperCase() +
       (e.mult !== 1 ? " / TYPE " + e.mult + "×" : "");
     E(
       "p",
       e.superHit ? "super-log" : "",
-      `${String(e.turn).padStart(2, "0")}  ${name} · ${e.move} · −${e.damage.toLocaleString()} HP${e.mult !== 1 ? " · type " + e.mult + "×" : ""}`,
+      `${String(e.turn).padStart(2, "0")}  ${name} · ${e.move} · ${BattleEngine.damageLabel(e, fmt)}${e.mult !== 1 ? " · type " + e.mult + "×" : ""}`,
       S.log,
     );
     if (e.transformed?.length) {
@@ -2240,7 +2239,7 @@
       E(
         "b",
         "",
-        last.move + " · " + last.damage.toLocaleString() + " damage",
+        last.move + " · " + BattleEngine.damageLabel(last, fmt),
         line,
       );
     }

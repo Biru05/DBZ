@@ -247,7 +247,6 @@ export function review(main, history, initial, stages, select, replay) {
       breakdown.replaceChildren();
       if (!event) return;
       const side = event.attacker === 2 ? 0 : event.attacker;
-      const actualLoss = hp[turn-1][2-side] - hp[turn][2-side];
       add("b",breakdown,"Attack " + turn + " · " + event.move);
       if (match.evolution) {
         const actors = event.forms.map((card,i)=>"P"+(i+1)+" "+card.name);
@@ -263,9 +262,8 @@ export function review(main, history, initial, stages, select, replay) {
         if (event.superHit) parts.push("× 1.65 super");
         if (event.mult !== 1) parts.push("× " + event.mult + " type");
       }
-      parts.push(fmt(event.damage) + " damage");
-      if (event.damage - actualLoss > .001) parts.push(fmt(actualLoss) + " HP lost");
-      add("div",breakdown,parts.join(" → ") + (event.attacker === 2 ? " each" : ""));
+      parts.push(BattleEngine.damageLabel(event, fmt));
+      add("div",breakdown,parts.join(" → "));
     }
     const efficiency = add("div", insights, "", "hit-stats");
     pick.forEach((fighter,i) => {
@@ -365,21 +363,10 @@ export function review(main, history, initial, stages, select, replay) {
           " / " +
           e.move +
           " · " +
-          fmt(e.damage) +
-          " damage" +
-          (e.attacker === 2 ? " each" : "")
+          BattleEngine.damageLabel(e, fmt)
         : "Starting HP";
-      const loss =
-        e && e.attacker !== 2
-          ? hp[turn - 1][2 - e.attacker] - row[2 - e.attacker]
-          : null;
-      const actual =
-        loss != null && e.damage - loss > 0.001
-          ? " (" + fmt(loss) + " HP lost)"
-          : "";
       out.textContent =
         label +
-        actual +
         "   /   P1 " +
         fmt(row[1]) +
         " HP   ·   P2 " +

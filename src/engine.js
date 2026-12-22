@@ -38,11 +38,15 @@
          r.mode==='Dokkan' && r.id===to && r.name==='Super Saiyan '+name && r.title===nextTitle))))
       throw Error('Unsupported Evolution pairing.');
     const energy = [0,0];
-    const equal = saga ? a.power===b.power :
-      a.hp===b.hp && a.atk===b.atk && (a.def||0)===(b.def||0) &&
-      typeMultiplier(a.element,b.element,options.typeAdv)===1 &&
-      (!targets || targets[0]?.id===targets[1]?.id);
-    const first = (saga ? a.power>=b.power : a.atk>=b.atk) ? 0 : 1;
+    const initiative = saga ? a.power - b.power :
+      a.atk - b.atk ||
+      a.hp - b.hp ||
+      (a.def || 0) - (b.def || 0) ||
+      typeMultiplier(a.element, b.element, options.typeAdv) - 1 ||
+      (targets?.[0]?.atk || 0) - (targets?.[1]?.atk || 0) ||
+      (targets?.[0]?.def || 0) - (targets?.[1]?.def || 0);
+    const equal = initiative === 0;
+    const first = initiative > 0 ? 0 : 1;
 
     function hit(actor){
       const p=ps[actor], q=ps[1-actor], superHit=++counts[actor]%3===0;
@@ -57,7 +61,12 @@
     // Damage uses the forms at contact. Only survivors charge. A new form
     // takes effect on the next exchange, without healing or changing initiative.
     function record(attacker,h){
-      const event={turn:events.length+1,attacker,...h,hp:[...hp]};
+      const before = events.at(-1)?.hp || maxHp;
+      const hpLost = before.map((value, i) => +(value - hp[i]).toFixed(1));
+      const overkill = hpLost.map((loss, i) =>
+        attacker === i ? 0 : Math.max(0, +(h.damage - loss).toFixed(1)),
+      );
+      const event={turn:events.length+1,attacker,...h,hp:[...hp],hpLost,overkill};
       if(targets){
         event.forms=[...ps];
         event.transformed=[];
@@ -75,10 +84,9 @@
     }
     if(equal){
       for(let i=0;i<40&&hp[0]>0;i++){
-        const h=saga?{damage:20,move:'Power clash',superHit:false,mult:1}:hit(0);
-        hp[0]=Math.max(0,hp[0]-h.damage);
-        hp[1]=Math.max(0,hp[1]-h.damage);
-        record(2,h);
+        const h = hit(0);
+        for (let i = 0; i < 2; i++) hp[i] = Math.max(0, +(hp[i] - h.damage).toFixed(1));
+        record(2,{...h, move:'Power clash'});
       }
     } else {
       for(let round=0;round<40&&hp.every(v=>v>0);round++){
@@ -96,6 +104,16 @@
     if(targets) Object.assign(result,{evolution:[...targets],finalForms:[...ps]});
     return result;
   }
-  g.BattleEngine={plan,typeMultiplier,pilot};
+  // Use the same damage labels for the arena, result and Scouter.
+  function damageLabel(event, format) {
+    const defender = event.attacker === 2 ? 0 : 1 - event.attacker;
+    const each = event.attacker === 2 ? " each" : "";
+    const overkill = event.overkill[defender];
+    return format(event.damage) + " damage" + each +
+      (overkill ? " · " + format(event.hpLost[defender]) + " HP lost" + each +
+        " · " + format(overkill) + " overkill" + each : "");
+  }
+
+  g.BattleEngine={plan,typeMultiplier,pilot,damageLabel};
   if(typeof module!=='undefined') module.exports=g.BattleEngine;
 })(typeof window==='undefined'?globalThis:window);
