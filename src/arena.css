@@ -2195,3 +2195,11 @@
     grid-column: 1 / -1;
   }
 }
+
+/* Keep zoom anchored at the floor plane. */
+#app .fight-running :is(.rig, .echo) {
+  transform-origin: 0 100%;
+}
+#app .fight-running .contact-shadow {
+  background: radial-gradient(ellipse, #080914db 0%, #0c0b1688 35%, transparent 70%);
+}

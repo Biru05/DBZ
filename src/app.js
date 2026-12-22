@@ -456,7 +456,7 @@
         })
         .catch(() => {}); // Keep the original poses if optional art fails.
     }
-    import("./director.js?v=20")
+    import("./director.js?v=21")
       .then((module) => {
         if (arena.isConnected && !S.finished)
           scene = module.director(arena, S.fighters, quality, () => trimExtras);
@@ -1501,7 +1501,7 @@
   function stageScreen() {
     if (!navigator.connection?.saveData && !lowDevice) {
       // One small local module. No stage-specific images are prefetched.
-      import("./director.js?v=20").catch(() => {});
+      import("./director.js?v=21").catch(() => {});
     }
 
     E("h2", "screen-title", "SELECT STAGE", S.main);
@@ -1705,7 +1705,7 @@
       const variation = (e.turn * 37 + Math.round(self*100)) % 89;
       const windup = (e.technique === "spirit" ? 860 : e.superHit ? 550 :
         route === "warp" ? 290 : pressure ? 175 : reversal ? 320 : rush ? 210 : 285) + variation + (knockout ? 140 : reversal ? 75 : 0);
-      const travel = (rush ? 375 : e.technique ? 335 : clash ? 310 : 245)
+      const travel = (rush ? 435 : e.technique ? 335 : clash ? 310 : 245)
         + (reversal ? -40 : 0) + (e.turn % 3)*23;
       const hold = knockout ? 185 : Math.round(26 + force*70 + (reversal ? 25 : 0));
       const recovery = knockout ? 1050 : Math.round(365 + force*175 + (pressure ? -55 : 0));
