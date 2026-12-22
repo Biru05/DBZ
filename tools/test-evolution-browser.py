@@ -57,6 +57,22 @@ def verify(page):
 
     click(".result .outline")
     page.wait_for_selector(".damage-detail")
+    rows = page.locator(".evo-outcomes tbody tr")
+    assert rows.count() == 4
+    for row, expected in enumerate([
+        ["P1", "7", "1,338", "0"], ["P1", "5", "3,760", "0"],
+        ["P2", "6", "0", "1,584"], ["P1", "5", "1,820", "0"],
+    ]):
+        assert rows.nth(row).locator("td").all_text_contents() == expected
+    assert page.locator(".form-mark").count() == 2
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    click(".evo-jump")
+    assert page.input_value(".scrub") == "3"
+    assert "Super Saiyan Vegeta" in page.inner_text(".energy-readout")
+    assert "P2 Vegeta" in page.inner_text(".damage-detail")
+    page.keyboard.press("ArrowRight")
+    assert "P2 Super Saiyan Vegeta" in page.inner_text(".damage-detail")
+    assert "Super Saiyan Goku" in page.inner_text(".energy-readout")
     page.emulate_media(reduced_motion="reduce")
     page.evaluate("""() => {
         window.reveals = 0;

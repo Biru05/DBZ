@@ -1890,3 +1890,36 @@
   #app [data-ascension=release] .move-caption {bottom:1.5%;max-width:96%}
   #app .evo-delta {font-size:11px}
 }
+
+/* Scouter • played outcome and paired simulations */
+#app .evolution-review {
+  margin:14px 0 22px;padding:16px;border-radius:14px;
+  border:1px solid #84e9dc47;background:linear-gradient(120deg,#07232be0,#0b1324ec);
+  font:14px/1.45 system-ui;font-variant-numeric:tabular-nums;
+}
+#app .evolution-heading {display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap}
+#app .evolution-heading h3 {margin:0;color:#98ffe0;font-size:17px;text-transform:uppercase}
+#app .evolution-heading p {margin:0;flex:1 1 255px;color:white}
+#app .evolution-heading strong {color:#ffe299}
+#app .evo-outcomes {width:100%;margin:9px 0;border-collapse:collapse;text-align:right}
+#app .evo-outcomes :is(td,th) {padding:7px 5px;border-bottom:1px solid #d8fff51c}
+#app .evo-outcomes th:first-child {text-align:left}
+#app .evo-outcomes thead {color:#bed4dc;font-size:12px}
+#app .evo-outcomes .played {background:#ffbf3921;color:#ffe193;font-weight:750}
+#app .evolution-review small {display:block;font-size:12px;line-height:1.45;color:#c1d2db}
+#app .evo-timeline {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:8px;margin:12px 0 7px}
+#app .evo-jump {
+  background:#ffffff05;border:1px solid #aad4e348;border-radius:9px;
+  padding:10px 12px;font:inherit;display:grid;gap:2px;color:#f7fbff;text-align:left
+}
+#app .evo-jump b {color:#ffb861}
+#app .evo-jump[data-side="1"] b {color:#73e2ff}
+#app .evo-jump:is(:hover,[aria-pressed="true"]) {background:#ffbe4812;border-color:#ffd277}
+#app .energy-readout {margin:3px 0 10px;color:#ffdc88;font:600 13px/1.45 system-ui}
+@media(max-width:600px){
+  #app .evolution-review {padding:10px;font-size:13px}
+  #app .evo-outcomes {font-size:12px}
+  #app .evo-outcomes :is(td,th) {padding:7px 2px}
+  #app .evo-outcomes thead {font-size:11px}
+  #app .evo-jump {padding:8px}
+}

@@ -68,6 +68,66 @@ export function review(main, history, initial, stages, select, replay) {
       add("strong", story, match.reason === "Turn limit" ? "Turn limit" : "Double knockout");
       add("span", story, "Final HP · P1 " + fmt(hp.at(-1)[1]) + " / P2 " + fmt(hp.at(-1)[2]));
     }
+    // Keep scenario calculations out of the scrubber and resize handlers.
+    const changes = events.flatMap(e => (e.transformed || []).map(side => ({turn:e.turn, side})));
+    const jumpButtons = [];
+    let energyReadout;
+    if (match.evolution) {
+      const impact = add("section",content,"","evolution-review");
+      const heading = add("div",impact,"","evolution-heading");
+      add("h3",heading,"Evolution impact");
+      const classic = BattleEngine.plan(...pick,{typeAdv});
+      const difference = events.length-classic.events.length;
+      const delta = winner == null ? 0 : events.at(-1).hp[winner]-classic.events.at(-1).hp[winner];
+      const result = p => p.winner == null ? "Draw" : "P"+(p.winner+1);
+      const summary = winner !== classic.winner
+        ? "Classic ended in "+(classic.winner==null ? "a draw" : "a "+result(classic)+" win")+". Evolution ended in "+(winner==null ? "a draw" : "a "+result(match)+" win")+"."
+        : winner == null ? "Both matches ended in a draw."
+        : result(match) + " won both matches. " + (delta ? "Evolution left "+result(match)+" with "+fmt(Math.abs(delta))+(delta>0?" more":" less")+" HP." : "Remaining HP was unchanged.");
+      add("p",heading,summary);
+      add("strong",heading, difference ? Math.abs(difference) +
+        (difference>0?" more":" fewer") + (Math.abs(difference)===1?" attack":" attacks") : "Same attack count");
+      const table=add("table",impact,"","evo-outcomes");
+      table.setAttribute("aria-label","Outcomes with different transformation permissions");
+      const head=add("tr",add("thead",table));
+      for(const text of ["Can evolve","Winner","Attacks","P1 HP","P2 HP"])
+        add("th",head,text).scope="col";
+      const body=add("tbody",table);
+      function scenario(label,plan) {
+        const row=add("tr",body,"",plan===match?"played":"");
+        const name = add("th",row,label);
+        name.scope="row";
+        if (plan===match) add("small",name,"Played");
+        for (const text of [result(plan),plan.events.length,...plan.events.at(-1).hp.map(fmt)])
+          add("td",row,text);
+      }
+      scenario("Classic",classic);
+      if (match.evolution.every(Boolean)) {
+        for (const i of [0,1]) {
+          const evolution=match.evolution.map((target,j)=>i===j?target:null);
+          scenario("P"+(i+1)+" only", BattleEngine.plan(...pick,{typeAdv,evolution}));
+        }
+      }
+      scenario(match.evolution.every(Boolean) ? "Both" : match.evolution[0]?"P1 only":"P2 only", match);
+      add("small",impact,"Classic disables transformations. Every row uses the same starting cards and type rule.");
+      const timeline=add("div",impact,"","evo-timeline");
+      for (const {turn,side} of changes) {
+        const from=pick[side], to=match.evolution[side];
+        const jump=add("button",timeline,"","evo-jump");
+        jump.type="button";
+        jump.dataset.side=side;
+        add("b",jump,"◆  After #"+turn+" · P"+(side+1)+" "+to.name);
+        add("small",jump,(from.element===to.element ? to.element : from.element+" → "+to.element)+" · "+to.title);
+        for(const [key,label] of [["atk","ATK"],["def","DEF"]]){
+          const pct=(to[key]/from[key]-1)*100;
+          add("span",jump,label+"  "+fmt(from[key])+" → "+fmt(to[key])+"  ("+(pct>0?"+":"")+fmt(pct)+"%)");
+        }
+        jump.onclick=()=>{inspect(turn); input.focus();};
+        jumpButtons.push({turn,jump});
+      }
+      if (!changes.length) add("p",timeline,"No eligible fighter survived two hits. No form changed.");
+      else add("small",impact,"Select a change to inspect the hit that filled the energy gauge. New stats apply from the next attack. HP stays fixed at transformation.");
+    }
     add("div", content, "HP remaining (%)   /   Attack number", "axis-title");
     const key = add("div", content, "", "hp-key");
     pick.forEach((r, i) => {
@@ -90,6 +150,7 @@ export function review(main, history, initial, stages, select, replay) {
     input.value = record.turn;
     input.setAttribute("aria-label", "Inspect attack number");
     const out = add("output", content, "", "readout");
+    if (match.evolution) energyReadout = add("div",content,"","energy-readout");
     const summary = add("div", content, "", "highlights");
     const peak = events.reduce((a, b) => (a.damage >= b.damage ? a : b));
     const jumps = new Map([
@@ -188,6 +249,10 @@ export function review(main, history, initial, stages, select, replay) {
       const side = event.attacker === 2 ? 0 : event.attacker;
       const actualLoss = hp[turn-1][2-side] - hp[turn][2-side];
       add("b",breakdown,"Attack " + turn + " · " + event.move);
+      if (match.evolution) {
+        const actors = event.forms.map((card,i)=>"P"+(i+1)+" "+card.name);
+        add("div",breakdown,"At contact · "+actors.join(" vs "));
+      }
       const parts = [];
       if (!saga) {
         const forms = event.forms || pick;
@@ -214,7 +279,7 @@ export function review(main, history, initial, stages, select, replay) {
       if (peak) add("span",card,"Peak damage " + fmt(peak.damage) + " · #" + peak.turn);
     });
     add("h3", insights, "What would change the result?");
-    add("p", insights, "Each row changes one starting stat for this match. The engine recalculates attack order, damage and the winner.");
+    add("p", insights, "Each row changes one starting stat. The engine recalculates attack order, damage and the winner." + (match.evolution ? " Transformed card stats stay fixed." : ""));
     const controls = add("div", insights, "", "scenario-controls");
     const side = add("select", controls);
     side.setAttribute("aria-label","Fighter to adjust");
@@ -231,22 +296,29 @@ export function review(main, history, initial, stages, select, replay) {
     const body = add("tbody",table);
     const sensitivity = add("p",insights,"","sensitivity");
     sensitivity.setAttribute("aria-live","polite");
+    const trials = new Map();
     function compare() {
       const i = Number(side.value), key = stat.value, original = pick[i][key];
       body.replaceChildren();
       const simulate = delta => {
         const value = delta === 0 ? original : Math.max(key === "def" ? 0 : 1, Math.round(original*(100+delta)/100));
+        if (value === original) return {value,plan:{winner,count:events.length,ending:events.at(-1).hp}};
+        const cacheKey = i+"-"+key+"-"+value;
+        if (trials.has(cacheKey)) return trials.get(cacheKey);
         const pair = [...pick];
         pair[i] = {...pair[i],[key]:value};
-        return {value, plan: BattleEngine.plan(...pair,{typeAdv, evolution:match.evolution})};
+        const plan = BattleEngine.plan(...pair,{typeAdv, evolution:match.evolution});
+        const result = {value,plan:{winner:plan.winner,count:plan.events.length,ending:plan.events.at(-1).hp}};
+        trials.set(cacheKey,result);
+        return result;
       };
       for (const delta of [-10,0,5,10,20]) {
         const {value,plan} = simulate(delta);
         const tr = add("tr",body);
         tr.className = !delta ? "original" : plan.winner !== winner ? "flipped" : "";
-        const ending = plan.events.at(-1).hp;
+        const ending = plan.ending;
         const left = plan.winner == null ? ending.map(fmt).join(" / ") : fmt(ending[plan.winner]);
-        for (const cell of [delta ? (delta>0?"+":"")+delta+"%" : "Actual",fmt(value),outcome(plan),plan.events.length,left])
+        for (const cell of [delta ? (delta>0?"+":"")+delta+"%" : "Actual",fmt(value),outcome(plan),plan.count,left])
           add("td",tr,cell);
       }
       let threshold;
@@ -313,7 +385,15 @@ export function review(main, history, initial, stages, select, replay) {
         " HP   ·   P2 " +
         fmt(row[2]) +
         " HP";
-      input.setAttribute("aria-valuetext", out.textContent);
+      if (energyReadout) {
+        energyReadout.textContent = (turn ? "Energy after #"+turn : "Starting energy")+"  /  "+match.evolution.flatMap((form,i)=>{
+          if (!form) return [];
+          const energy=e?.energy[i] ?? 0;
+          return ["P"+(i+1)+" · "+(energy===100 ? form.name : pick[i].name)+" · "+energy+"/100"];
+        }).join("   /   ");
+        for (const item of jumpButtons) item.jump.setAttribute("aria-pressed", String(item.turn===turn));
+      }
+      input.setAttribute("aria-valuetext", out.textContent + (energyReadout ? " · " + energyReadout.textContent : ""));
     }
     input.oninput = () => inspect(+input.value);
     chart.on("click", (event) =>
@@ -367,6 +447,12 @@ export function review(main, history, initial, stages, select, replay) {
               .y((d) => y(percent(d, i)))(hp),
           );
       }
+      chart.selectAll(".form-mark").data(changes, d=>d.side+"-"+d.turn)
+        .join("path").attr("class","form-mark")
+        .attr("transform", d=>"translate("+x(d.turn)+","+y(percent(hp[d.turn],d.side))+")")
+        .attr("d","M0 -9 L8 0 L0 9 L-8 0 Z").attr("fill","#101a26")
+        .attr("stroke","#ffdc79").attr("stroke-width",2.5)
+        .append("title").text(d=>"P"+(d.side+1)+" transformed after attack "+d.turn);
       guide = chart
         .append("line")
         .attr("y1", 12)

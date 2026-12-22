@@ -1039,7 +1039,7 @@
     try {
       const [, analysis] = await Promise.all([
         window.d3 || import("./d3.min.js"),
-        import("./analysis.js?v=19"),
+        import("./analysis.js?v=21"),
       ]);
       if (!page.isConnected) return;
       pending.remove();
