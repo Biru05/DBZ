@@ -398,31 +398,19 @@
     }
     clock.time += Math.min(80, dt) * S.speed;
     const event = S.match.events[clock.turn];
-    const duration =
-      event.technique === "spirit"
-        ? 1900
-        : event.superHit
-          ? 1640
-          : event.technique
-            ? 1420
-            : 1050;
     const final = clock.turn === S.match.events.length - 1;
     const knockout = final && event.hp.includes(0);
-    // Stop exactly at contact for a few frames, then recover at the original
-    // turn boundary. Extend only the final reaction on a knockout.
-    const hold = canMove()
-      ? knockout
-        ? 0.105
-        : event.superHit
-          ? 0.07
-          : 0.035
-      : 0;
-    const raw = clock.time / duration;
-    const tail = 0.45 - hold + (knockout && canMove() ? 0.48 : 0);
-    const t =
-      raw <= 0.55
-        ? raw
-        : Math.min(1, 0.55 + (0.45 * Math.max(0, raw - 0.55 - hold)) / tail);
+    const { windup, travel, hold, recovery, landing } = event.staging;
+    // Map elapsed milliseconds to the atlas drawing keys. All media use
+    // the same contact instant, even if the frame crosses it at 4x speed.
+    const contact = windup + travel;
+    const elapsed = clock.time;
+    const hit = elapsed >= contact;
+    const t = !hit
+      ? elapsed < windup
+        ? .29 * elapsed / windup
+        : .29 + .26 * (elapsed - windup) / travel
+      : Math.min(1, .55 + .45 * Math.max(0, elapsed-contact-hold) / recovery);
     if (clock.turn === 0 && t > 0.23 && S.banner.textContent === "FIGHT!")
       S.banner.textContent = "";
     if (!clock.cued) {
@@ -448,13 +436,13 @@
       S.cut.classList.add("hidden");
     }
     if (canMove()) scene?.frame(event, t, knockout, S.match.events);
-    if (t >= 0.55 && S.index === clock.turn) {
+    if (hit && S.index === clock.turn) {
       step(true);
       if (final)
         S.banner.textContent = S.match.winner === null ? "DRAW" : "K.O.!";
       if (final) S.arena.classList.add("decided");
     }
-    if (t >= .76 && !clock.landed && canMove() && S.speed <= 2 &&
+    if (t >= landing && !clock.landed && canMove() && S.speed <= 2 &&
         (knockout || event.superHit || /Rush|Meteor/.test(event.move))) {
       clock.landed = true;
       cue("landing");
@@ -580,7 +568,7 @@
         })
         .catch(() => {}); // Keep the original poses if optional art fails.
     }
-    import("./director.js?v=8")
+    import("./director.js?v=9")
       .then((module) => {
         if (arena.isConnected && !S.finished)
           scene = module.director(arena, S.fighters, quality, beat => {
@@ -1596,7 +1584,7 @@
   function stageScreen() {
     if (!navigator.connection?.saveData && !lowDevice) {
       // One small local module. No stage-specific images are prefetched.
-      import("./director.js?v=8").catch(() => {});
+      import("./director.js?v=9").catch(() => {});
     }
 
     E("h2", "screen-title", "SELECT STAGE", S.main);
@@ -1769,6 +1757,40 @@
       return null;
     return techniques[name];
   }
+  // Presentation only. Never re-roll a route on replay or use staging for HP.
+  function stageExchanges(plan) {
+    let hp = plan.maxHp;
+    for (const e of plan.events) {
+      const clash = e.attacker === 2;
+      const actor = clash ? 0 : e.attacker;
+      const target = 1-actor;
+      const self = hp[actor] / plan.maxHp[actor];
+      const rival = hp[target] / plan.maxHp[target];
+      const loss = (hp[target] - e.hp[target]) / plan.maxHp[target];
+      const reversal = !clash && self < rival && self > rival-loss;
+      const pressure = !clash && self > rival && rival < .48;
+      const knockout = e.hp.includes(0);
+      const rush = e.technique
+        ? ["victory","kaioken","dragon"].includes(e.technique)
+        : !clash && !e.superHit && /Rush|Meteor/.test(e.move);
+      const route = clash ? "clash" : e.technique === "warp" ? "warp"
+        : e.technique === "spirit" ? "charge"
+        : reversal ? "reversal" : pressure ? "pursuit"
+        : rush ? "rush" : e.superHit ? "charge" : "range";
+      const force = Math.min(1, loss * 2.2 + (e.superHit ? .2 : 0) + (knockout ? .28 : 0));
+      const variation = (e.turn * 37 + Math.round(self*100)) % 89;
+      const windup = (e.technique === "spirit" ? 860 : e.superHit ? 550 :
+        route === "warp" ? 290 : pressure ? 175 : reversal ? 320 : rush ? 210 : 285) + variation;
+      const travel = (rush ? 375 : e.technique ? 335 : clash ? 310 : 245)
+        + (reversal ? -40 : 0) + (e.turn % 3)*23;
+      const hold = knockout ? 148 : Math.round(24 + force*62);
+      const recovery = knockout ? 1050 : Math.round(365 + force*175 + (pressure ? -55 : 0));
+      const landing = .76 + force*.085;
+      e.staging = {route, rush, force, windup, travel, hold, recovery, landing};
+      hp = e.hp;
+    }
+    return plan;
+  }
   function choreograph(plan, sets) {
     const queues = sets.map((moves, i) => {
       if (!moves) return null;
@@ -1795,7 +1817,7 @@
       queue.splice(queue.indexOf(chosen), 1);
       queue.push(chosen);
     }
-    return plan;
+    return stageExchanges(plan);
   }
   function openingControls(sets) {
     if (!sets.some(Boolean) || S.match.events[0]?.attacker === 2) return;

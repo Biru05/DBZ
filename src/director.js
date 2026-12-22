@@ -46,23 +46,27 @@ function movementPlan(events, builds, styles) {
     const clash = event.attacker === 2;
     const actor = clash ? 0 : event.attacker;
     const warp = event.technique === "warp";
-    const rush = event.technique
-      ? ["victory", "kaioken", "dragon"].includes(event.technique)
-      : !event.superHit && !clash && /Rush|Meteor/.test(event.move);
+    const {route: action, force, landing, rush} = event.staging || {
+      route: "range", force: .5, landing: .80,
+      rush: event.technique ? ["victory","kaioken","dragon"].includes(event.technique)
+        : !event.superHit && !clash && /Rush|Meteor/.test(event.move)
+    };
+    const reversal = action === "reversal";
+    const pursuit = action === "pursuit";
     const dir = Math.sign(start[1 - actor] - start[actor]) * (warp ? -1 : 1);
-    const gap = clash ? 0.46 : rush ? 0.37 : [0.52, 0.41, 0.47][index % 3];
+    const gap = clash ? 0.46 : pursuit ? .32 : reversal ? .42 : rush ? 0.37 : [0.52, 0.41, 0.47][index % 3];
     const center =
-      0.5 + dir * (clash ? 0 : rush ? 0.082 : index % 2 ? 0.049 : -0.055);
+      0.5 + dir * (clash ? 0 : pursuit ? .108 : reversal ? .052 : rush ? 0.082 : index % 2 ? 0.049 : -0.055);
     const end = [];
     end[actor] = center - (dir * gap) / 2;
     end[1 - actor] = center + (dir * gap) / 2;
     const build = builds[actor];
     const style = (styles[actor] + Math.floor(index / 2)) % 3;
-    const first = build === "heavy" ? .365 : build === "quick" ? .275 : .315;
-    const second = build === "heavy" ? .465 : .435;
+    const first = reversal ? .34 : pursuit ? .25 : build === "heavy" ? .365 : build === "quick" ? .275 : .315;
+    const second = pursuit ? .39 : build === "heavy" ? .465 : .435;
     const slip = builds[1-actor] !== "heavy" && (style !== 2 || build === "quick");
     const counter = rush && index > 0 && events[index-1].attacker === 1-actor;
-    const turn = { start, end, actor, dir, warp, rush, clash, style, first, second, slip, counter };
+    const turn = { start, end, actor, dir, warp, rush, clash, style, first, second, slip, counter, reversal, pursuit, force, landing };
     start = end;
     return turn;
   });
@@ -463,18 +467,20 @@ export function director(arena, fighters, quality, onBeat) {
     const facing = i === actor ? dir : -dir;
     const before = warp && t < 0.26;
     const approach = ease(t, 0.015, 0.3);
-    const { style, first, second, slip, counter } = route;
+    const { style, first, second, slip, counter, reversal, pursuit, force, landing } = route;
     const build=builds[actor];
     const close = ease(t, build==="heavy" ? .31 : build==="quick" ? .18 : style === 2 ? .29 : .225, build==="quick" ? .455 : .53);
     const push = ease(t, 0.555, 0.76);
     const settle = ease(t, 0.72, 1);
     const recover = ease(t, 0.63, 1);
     const lift = Math.sin(Math.PI * ease(t, 0.07, 0.54));
-    const knockback = Math.sin(Math.PI * ease(t, 0.55, 0.96));
+    const flightTime = ramp(t,.55,landing);
+    const knockback = 4*flightTime*(1-flightTime);
     const stagger = Math.sin(Math.PI * ease(t, 0.54, 0.81));
     const bounds = Math.max(0.13 * w, size * 0.46);
     const exchange = warp
       ? 0.5
+      : pursuit ? .72 : reversal ? (rush ? .57 : .64)
       : rush
         ? e.turn % 3 === 1
           ? 0.68
@@ -564,30 +570,35 @@ export function director(arena, fighters, quality, onBeat) {
       else if (t < 0.55) motion = "block";
     }
     if ((!attacking || clash) && t >= 0.55) {
-      const expelled = contact - facing * Math.min(w * 0.18, size * 0.78);
-      x = mix(contact, expelled, push);
-      alt = size * (e.superHit || final ? 0.235 : 0.155) * knockback;
-      tilt = -(e.superHit ? 36 : 26) * stagger;
+      // Fast initial impulse, ballistic lift and a short skid on landing.
+      const mass = builds[i] === "heavy" ? .78 : builds[i] === "air" ? 1.1 : 1;
+      const impulse = Math.min(w*.185, size*(.26+.54*force)*mass);
+      const edge = facing > 0 ? bounds : w-bounds;
+      const travel = Math.min(impulse, Math.abs(contact-edge));
+      const throwOut = 1-(1-flightTime)**2;
+      x = contact - facing*travel*throwOut;
+      alt = size*(.068+.185*force)*mass*knockback;
+      tilt = -(17+force*23)*mass*stagger;
       if (!final) {
-        const landing = Math.sin(Math.PI * ease(t, 0.82, 0.98));
-        alt += size * 0.04 * landing;
-        tilt += 9 * landing;
+        const bounce = Math.sin(Math.PI*ease(t,landing,.965));
+        alt += size*.048*force*bounce;
+        tilt += 11*force*bounce;
       }
       if (final) {
         tilt -= 65 * settle;
         alt -= size * 0.07 * settle;
       } else {
-        x = mix(x, to, settle);
-        if (t > 0.77 && t < 0.88) motion = "rise";
+        x = mix(x, to, ease(t,landing-.055,1));
+        if (t > landing && t < .91) motion = "rise";
         else if (t >= 0.88 && t < 0.98) motion = "launch";
       }
     }
     // Use the same playhead for flight, windup and recovery. Aerial pairs
     // share elevation at contact, so damage still lands on the original beat.
     if (!clash && !warp && e.technique!=="spirit") {
-      const air = build==="air" || (rush && e.turn%4===2);
+      const air = build==="air" || (rush && (reversal || e.turn%4===2));
       if(air){
-        const flight=ease(t,attacking ? .12:.25,.5)*(1-ease(t,.61,.91));
+        const flight=ease(t,attacking ? .12:.25,.5)*(1-ease(t,.56,landing));
         alt+=size*.15*flight;
       }
       if (attacking && rush) {
@@ -602,9 +613,6 @@ export function director(arena, fighters, quality, onBeat) {
           if(t>.11 && t<.38)motion="dash";
         }
       }
-      if(!attacking && t>.72 && !final && (build==="heavy" || e.superHit)){
-        alt+=size*.12*Math.sin(Math.PI*ease(t,.73,.97));
-      }
       alt=Math.min(alt,size*.31);
     }
     // The first two beats test the guard. Only the strike at .55 deals HP damage.
@@ -615,7 +623,7 @@ export function director(arena, fighters, quality, onBeat) {
       const hook = Math.sin(Math.PI*ease(t,second-.055,second+.055));
       const reset = 1-ease(t,second+.018,.55);
       const recoil = (1-Math.max(jab,hook))*reset;
-      const paired = build==="air" || e.turn%4===2;
+      const paired = build==="air" || reversal || e.turn%4===2;
       const height = paired ? size*.15 : 0;
       if (attacking) {
         if (counter && t<first) {
@@ -632,12 +640,10 @@ export function director(arena, fighters, quality, onBeat) {
         if (ready>.85) motion = recoil>.62 ? "block" : undefined;
       } else {
         if (counter && t<first) {
-          // Release the previous landing into a low return dash.
-          const spring = Math.sin(Math.PI*ease(t,0,first));
-          x = mix(x, mix(from,contact,ease(t,0,first)),spring);
-          alt *= 1-.76*spring;
-          tilt += 15*spring;
-          if (spring>.3) motion = "dash";
+          const retreat = Math.sin(Math.PI*ease(t,0,first));
+          x -= facing*size*.23*retreat;
+          tilt -= 16*retreat;
+          if (retreat>.32) motion = "block";
         }
         x = mix(x,contact-facing*size*((slip ? .19:.04)*jab+.055*hook),ready);
         alt = mix(alt,height+size*(slip ? .18*jab:0),ready);
@@ -645,6 +651,26 @@ export function director(arena, fighters, quality, onBeat) {
         if (ready>.75) motion = slip && jab>.35 ? "rise" : "block";
       }
     }
+    // Stage a lead change as a retreat and return. When the leader presses
+    // forward, the opponent gives ground. Both converge on the same impact.
+    if (!clash && (reversal || pursuit)) {
+      const step = Math.sin(Math.PI*ease(t,0,rush ? first : .46));
+      const follow = Math.sin(Math.PI*ease(t,.56,.98));
+      if (reversal && attacking) {
+        x -= facing*size*.24*step;
+        tilt -= 14*step;
+        if (!rush) alt += size*.115*step;
+        if (t>.055 && t<.19) motion="launch";
+      } else if (pursuit && attacking) {
+        x += facing*size*(.13*step+.19*follow);
+        tilt += 11*step+6*follow;
+        if (t>.04 && t<.17) motion="dash";
+      } else if (pursuit) {
+        x -= facing*size*.16*step;
+        if (step>.4) motion="block";
+      }
+    }
+    alt = Math.min(alt,size*.31);
     // A recovering defender plants and springs into their own next attack.
     if (!attacking && !final && t>.81) {
       const load = Math.sin(Math.PI*ease(t,.81,1));
@@ -699,28 +725,41 @@ export function director(arena, fighters, quality, onBeat) {
     const after = ramp(t, 0.55, 0.98);
     const impact = t < 0.55 ? 0 : (1 - after) ** 4;
     const focus = ease(t, 0, 0.48) * (1 - ease(t, 0.57, 1));
-    const dramatic=level>0 && (final || e.superHit);
+    const dramatic=level>0 && (final || e.superHit || route.reversal);
     const letterbox=dramatic && t>.04 && t<.84;
     if (arena.classList.contains("power-shot")!==letterbox)
       arena.classList.toggle("power-shot",letterbox);
-    const pushIn = dramatic ? .063*ease(t,0,.28)*(1-ease(t,.31,.54)) : 0;
-    const finish = final && !clash && level ? ease(t,.65,.98) : 0;
-    const zoom = level
-      ? 1 + finish*.09 + pushIn + (rush ? 0.115 : 0.077) * focus + (final ? 0.064 : 0.025) * impact
-      : 1;
-    const shake = level ? Math.sin(t * 119) * impact * 6 : 0;
-    const points = fighters.map((f, i) => footwork(route, i, e, t, final));
-    const midpoint = (points[0].x + points[1].x) * 0.5;
-    const track = (w*.5-midpoint)*focus*(rush ? .62:.23);
-    const lead = (w*.5-points[actor].x)*.32*finish;
-    const pan = level ? Math.max(-.075*w,Math.min(.075*w,track+lead)) : 0;
-    if (level)
-      landscape.style.transform =
-        "translate3d(" +
-        (pan * 0.45 + shake * 0.5) +
-        "px,0,0) scale(" +
-        zoom +
-        ")";
+    const points = fighters.map((f,i) => footwork(route,i,e,t,final));
+    const midpoint = (points[0].x + points[1].x) * .5;
+    let pan = 0, zoom = 1, shake = 0;
+    if (level) {
+      // Frame the thrower, hand off to the target, then settle on the winner.
+      // The HUD is outside this projection. Constrain the whole shot before
+      // projecting the actors so the camera cannot pull them apart at an edge.
+      const strength = level === 2 ? 1 : .72;
+      const gather = ease(t,0,.22)*(1-ease(t,.24,.49));
+      const follow = ease(t,.32,.56)*(1-ease(t,.67,.97));
+      const finish = final && !clash ? ease(t,.64,.97) : 0;
+      const lead = clash || warp ? 0 : (points[actor].x-midpoint);
+      const pushIn = (dramatic ? .135 : rush ? .035 : .065)*gather;
+      const approach = rush ? .145 : route.pursuit ? .10 : .052;
+      const requested = 1 + strength*(pushIn + approach*focus +
+        (route.reversal ? .068 : .025)*follow + .12*finish + .038*impact);
+      const span = Math.abs(points[0].x-points[1].x);
+      const framing = Math.max(w*.21,size*.91);
+      zoom = Math.min(requested, Math.max(1,w/(span+framing)));
+      const track = (w*.5-midpoint)*focus*(rush ? .7 : .28);
+      const bias = lead*((dramatic ? -.5 : -.27)*gather + .27*follow - .45*finish);
+      const center = (w*.5-midpoint)*finish*.55;
+      const room = Math.max(0,(w-(span+framing)*zoom)*.5);
+      const offset = w*.5-midpoint;
+      shake = Math.sin((t-.55)*105)*impact*(2+route.force*5);
+      const desired = strength*(track+bias+center)+shake;
+      const limit = w*(.036 + .65*(zoom-1));
+      pan = Math.max(offset-room, Math.min(offset+room, Math.max(-limit,Math.min(limit,desired))));
+      landscape.style.transform = "translate3d(" + (pan*.43) + "px,0,0) scale(" +
+        (1+(zoom-1)*.74) + ")";
+    }
     // In performance mode retire the nearly transparent burst early. Keep
     // updating the rigs and HUD at display rate throughout the recovery.
     const resting = !level && (t > .83 || (rush && !kind && t < first && slip));
@@ -748,7 +787,7 @@ export function director(arena, fighters, quality, onBeat) {
       if (fighter.dataset.pose !== pose) fighter.dataset.pose = pose;
       if (!fighter.classList.contains("posed")) fighter.firstElementChild.poseAvatar?.(p.motion || pose);
       const baseline = w * (i ? 0.71 : 0.29);
-      p.x = (p.x - midpoint) * zoom + midpoint + shake + pan;
+      p.x = (p.x - midpoint) * zoom + midpoint + pan;
       p.x = Math.max(size*.41, Math.min(w-size*.41,p.x));
       p.y = floor - size * 0.63 - p.alt;
       const mirror = p.dir * (i ? -1 : 1);
@@ -881,11 +920,11 @@ export function director(arena, fighters, quality, onBeat) {
       }
     }
     if(level && !clash){
-      groundReaction(target,ramp(t,.735,1),final?1.55:wave?1.2:.8);
+      groundReaction(target,ramp(t,route.landing,1),final?1.55:wave?1.2:.8);
       if(rush) groundReaction(w*route.start[actor],ramp(t,.12,.36),.62);
     }
-    if (level && t > 0.73 && !clash) {
-      const phase = ease(t, 0.73, 1);
+    if (level && t > route.landing && !clash) {
+      const phase = ease(t, route.landing, 1);
       const radius = size * (0.08 + 0.62 * phase);
       ctx.save();
       ctx.globalAlpha = 0.75 * (1 - phase);
