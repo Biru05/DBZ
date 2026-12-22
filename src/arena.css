@@ -1731,3 +1731,57 @@
 }
 #app .damage-detail:not(:empty) {border-left:2px solid #83e9ce;background:#06142385;padding:10px 12px;margin-bottom:12px;font-size:13px}
 #app .damage-detail div {margin-top:5px;color:#cbdae8}
+
+/* Readability and keyboard navigation */
+#app :is(button,input,select,a):focus-visible {
+  outline:3px solid #fff2a8;outline-offset:2px;box-shadow:0 0 0 5px #101721;
+}
+#app .skip-cards {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#app .skip-cards:focus {position:relative;clip-path:none;width:auto;height:auto;padding:10px;color:white;background:#123143}
+#app .lead-bars {position:relative}
+#app .lead-step {flex-basis:28px}
+#app .lead-step:focus-visible {outline-offset:-3px}
+#app .report .scrub {min-height:32px;cursor:pointer}
+#app .count,#app .fighter-card .card-text small,#app .battle-heading,
+#app .fighter-panel .fighter-stats small,#app .stage-card small,
+#app .health small,#app .result .finisher span {font-size:12px;line-height:1.35}
+#app .battle-controls :is(button,select),#app .opening-moves select,
+#app .filters :is(button,select),#app .profile-link,#app .result .btn,
+#app .sprite-filter,#app .highlights button {
+  font-size:12px;min-height:40px;letter-spacing:.015em;
+}
+#app .filters .fav-filter {font-size:19px}
+#app .type-toggle {min-height:40px;align-items:center;font-size:12px}
+#app .type-toggle input {width:17px;height:17px;flex-shrink:0;accent-color:#ffca6a}
+#app .report .hp-key small,#app .report .axis-title {font-size:12px;line-height:1.4}
+#app .report .readout {font-size:14px;line-height:1.5}
+#app .scenario-controls select {min-height:44px}
+#app .insights p,#app .combat-log,#app .rules p {font-size:13px;line-height:1.55}
+#app .nav,#app .mode-tab {min-height:40px}
+@media(max-width:760px){
+  #app .nav,#app .mode-tab {font-size:clamp(10px,2.95vw,12px);padding:6px 1px;min-height:42px}
+  #app .nav {min-width:0}
+  #app .opening-moves select,#app .battle-controls select {min-width:0;max-width:100%}
+  #app .battle-controls :is(button,select),#app .filters :is(button,select),
+  #app .profile-link,#app .result .btn,#app .sprite-filter {font-size:11px;padding:6px 4px;min-height:42px}
+  #app .filters .fav-filter {font-size:19px}
+  #app .fighter-panel .fighter-stats small {font-size:10px}
+  #app .fighter-card .card-text small {font-size:11px}
+  #app .section-heading {flex-wrap:wrap;gap:5px}
+  #app .section-heading h2 {font-size:14px}
+  #app .filters {grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+  #app .filters select {min-width:0}
+  #app .type-toggle {font-size:11px;gap:4px}
+  #app .lead-step {flex-basis:32px}
+  #app .scenario-table {font-size:12px}
+}
+@media(max-width:359px){
+  #app .nav {font-size:10px}
+  #app .battle-controls :is(button,select) {font-size:10.5px}
+  #app .health small {font-size:11px}
+}
+@media(forced-colors:active){
+  #app header .brand h1 {-webkit-text-fill-color:CanvasText}
+  #app .lead-step span,#app .health-fill,#app .victory-fill {forced-color-adjust:none}
+  #app button:focus-visible {outline-color:Highlight}
+}

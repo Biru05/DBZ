@@ -776,6 +776,7 @@
     S.pick = defaults();
     S.page = "roster";
     render();
+    S.main.querySelector(".mode-tab.selected").focus({preventScroll:true});
     window.scrollTo(0, 0);
   }
   function defaults() {
@@ -979,10 +980,12 @@
     if (S.page === "battle") stop();
     S.page = page;
     render();
+    S.main.querySelector(".nav.active").focus({preventScroll:true});
     window.scrollTo(0, 0);
   }
   function toast(t) {
     const n = E("div", "toast", t, root);
+    n.setAttribute("role","status");
     setTimeout(() => n.remove(), 3000);
   }
   function render() {
@@ -1007,7 +1010,7 @@
     try {
       const [, analysis] = await Promise.all([
         window.d3 || import("./d3.min.js"),
-        import("./analysis.js?v=15"),
+        import("./analysis.js?v=16"),
       ]);
       if (!page.isConnected) return;
       pending.remove();
@@ -1184,7 +1187,8 @@
     strip.querySelector("span").setAttribute("aria-live", "polite");
     const filters = E("div", "filters", undefined, S.main);
     let search = E("input", "search", undefined, filters);
-    search.placeholder = "Search fighters or moves";
+    search.placeholder = "Fighter or move";
+    search.setAttribute("aria-label", "Search fighters or moves");
     const fav = button(
       "★",
       () => {
@@ -1200,7 +1204,6 @@
     fav.setAttribute("aria-label", fav.title);
     fav.setAttribute("aria-pressed", String(!!S.savedOnly));
     search.value = S.search;
-    search.setAttribute("aria-label", "Search characters");
     search.oninput = () => {
       S.search = search.value;
       S.limit = 48;
@@ -1275,6 +1278,11 @@
       "btn outline",
     );
     S.count = E("div", "count", "", S.main);
+    S.count.setAttribute("role","status");
+    button("Skip fighter cards", () => {
+      const next = S.more.querySelector("button") || S.main.querySelector(".versus button");
+      next.focus();
+    }, S.main, "skip-cards");
     S.grid = E("div", "roster-grid", undefined, S.main);
     S.more = E("div", "more", undefined, S.main);
     lineupDock(hero);
@@ -1860,6 +1868,7 @@
         S.typeAdv = check.checked;
         stop();
         render();
+        S.main.querySelector(".type-toggle input").focus({preventScroll:true});
       };
     }
     const setting = select(

@@ -151,6 +151,8 @@ export function review(main, history, initial, stages, select, replay) {
     add("h3", insights, "Battle momentum");
     const leadLabel = add("div", insights, "", "lead-label");
     const ribbon = add("div", insights, "", "lead-bars");
+    ribbon.setAttribute("role","group");
+    ribbon.setAttribute("aria-label","HP lead by attack. Use arrow keys, Home or End to inspect.");
     const leads = hp.map(row => percent(row,0)-percent(row,1));
     const describeLead = t => {
       const value = leads[t];
@@ -163,6 +165,14 @@ export function review(main, history, initial, stages, select, replay) {
       btn.title = "Attack " + turn + " · " + describeLead(turn);
       btn.setAttribute("aria-label", btn.title);
       btn.onclick = () => inspect(turn);
+      btn.onkeydown = event => {
+        const targets = {ArrowLeft:turn-1, ArrowRight:turn+1, Home:1, End:events.length};
+        if (!Object.hasOwn(targets,event.key)) return;
+        event.preventDefault();
+        const next = Math.max(1, Math.min(events.length,targets[event.key]));
+        inspect(next);
+        bars[next-1].focus();
+      };
       const mark = add("span", btn);
       const value = leads[turn];
       mark.style.height = Math.max(2,Math.abs(value)/2) + "%";
@@ -257,7 +267,16 @@ export function review(main, history, initial, stages, select, replay) {
       const turn = Math.max(0, Math.min(events.length, Math.round(t)));
       record.turn = turn;
       leadLabel.textContent = (turn ? "Attack " + turn : "Start") + " · " + describeLead(turn);
-      bars.forEach((bar,index) => bar.setAttribute("aria-pressed",String(index+1===turn)));
+      bars.forEach((bar,index) => {
+        bar.tabIndex = index === Math.max(0,turn-1) ? 0 : -1;
+        bar.setAttribute("aria-pressed",String(index+1===turn));
+      });
+      const selected = bars[turn-1];
+      if (selected && ribbon.scrollWidth > ribbon.clientWidth) {
+        const left = selected.offsetLeft;
+        if (left < ribbon.scrollLeft || left + selected.offsetWidth > ribbon.scrollLeft + ribbon.clientWidth)
+          ribbon.scrollLeft = left - ribbon.clientWidth / 2;
+      }
       input.value = turn;
       const row = hp[turn],
         e = events[turn - 1];
