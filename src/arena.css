@@ -1702,3 +1702,32 @@
 #app.motion-off .result:after,#app[data-quality="performance"] .result:after {display:none}
 #app[data-quality="performance"] .stage-preview .landscape {animation:none}
 @media(prefers-reduced-motion:reduce){#app .result:after {display:none}}
+
+#app .rule-impact {flex-basis:100%;border-top:1px solid #ffffff24;padding-top:10px}
+#app .rule-impact b,#app .sensitivity {color:#8ff5d7}
+#app .insights {margin-top:22px;border-top:1px solid #ffffff29;font-size:14px;line-height:1.5}
+#app .insights h3 {margin:22px 0 8px;font-size:19px}
+#app .insights p {font-size:13px;margin:8px 0 14px}
+#app .lead-bars {display:flex;gap:2px;height:128px;overflow:auto;background:linear-gradient(#ffb34c0e 49%,#b6c5cf77 50%,#38c2ff10 51%);margin-top:8px}
+#app .lead-step {position:relative;flex:1 0 22px;border:0;background:transparent;padding:0}
+#app .lead-step span {position:absolute;left:10%;width:80%;border-radius:2px}
+#app .lead-step:is(:hover,[aria-pressed=true],:focus-visible){background:#ffffff18;box-shadow:inset 0 0 0 1px #fff9}
+#app .hit-stats,#app .scenario-controls {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#app .hit-stats div {padding:13px;background:#06132299;border-radius:10px;overflow-wrap:anywhere}
+#app .hit-stats :is(span,strong,b) {display:block}
+#app .hit-stats strong {font-size:clamp(16px,2vw,23px);margin:6px 0}
+#app .hit-stats span {font-size:12px;color:#c7d4e2}
+#app .scenario-controls select {min-width:0;width:100%;background:#102135;color:white;border:1px solid #ffffff40;padding:10px;border-radius:6px}
+#app .scenario-table {width:100%;text-align:right;border-collapse:collapse;font-variant-numeric:tabular-nums;margin-top:12px}
+#app .scenario-table :is(td,th){padding:9px 4px;border-bottom:1px solid #ffffff19;overflow-wrap:anywhere}
+#app .scenario-table tr>:first-child{text-align:left}
+#app .scenario-table .original {background:#ffcf6920;color:#ffdc8c}
+#app .scenario-table .flipped {color:#80f6d9;background:#57efbb0b}
+@media(max-width:600px){
+ #app .scenario-controls {grid-template-columns:1fr}
+ #app .scenario-table {font-size:12px;table-layout:fixed}
+ #app .scenario-table :is(th,td){padding:8px 1px}
+ #app .hit-stats div {padding:9px}
+}
+#app .damage-detail:not(:empty) {border-left:2px solid #83e9ce;background:#06142385;padding:10px 12px;margin-bottom:12px;font-size:13px}
+#app .damage-detail div {margin-top:5px;color:#cbdae8}

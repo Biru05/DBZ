@@ -136,12 +136,132 @@ export function review(main, history, initial, stages, select, replay) {
     const y = d3.scaleLinear().domain([0, 100]).range([172, 14]);
     const colors = ["#ffae50", "#58e1ff"];
     const percent = (row, i) => (100 * row[i + 1]) / maxHp[i];
+    const saga = mode === "Saga Power";
+    const outcome = plan => plan.winner == null ? "Draw" : "P" + (plan.winner + 1) + " wins";
+    const alternate = saga ? null : BattleEngine.plan(...pick, {typeAdv: !typeAdv});
+    if (alternate) {
+      const changed = alternate.winner !== winner;
+      const explanation = add("div", story, "", "rule-impact");
+      add("b", explanation, changed ? "Type advantage changes the result. " : "Same outcome with either type setting. ");
+      add("span", explanation, "With type advantage " + (typeAdv ? "off" : "on") +
+        ", " + outcome(alternate) + " after " + alternate.events.length + " attacks" +
+        (alternate.winner == null ? "." : " with " + fmt(alternate.events.at(-1).hp[alternate.winner]) + " HP."));
+    }
+    const insights = add("section", content, "", "insights");
+    add("h3", insights, "Battle momentum");
+    const leadLabel = add("div", insights, "", "lead-label");
+    const ribbon = add("div", insights, "", "lead-bars");
+    const leads = hp.map(row => percent(row,0)-percent(row,1));
+    const describeLead = t => {
+      const value = leads[t];
+      if (!value) return "Level on HP percentage";
+      return (value > 0 ? "P1" : "P2") + " leads by " +
+        (Math.abs(value)<.05 ? "under 0.1" : fmt(Math.abs(value))) + " percentage points";
+    };
+    const bars = events.map(({turn}) => {
+      const btn = add("button", ribbon, "", "lead-step");
+      btn.title = "Attack " + turn + " · " + describeLead(turn);
+      btn.setAttribute("aria-label", btn.title);
+      btn.onclick = () => inspect(turn);
+      const mark = add("span", btn);
+      const value = leads[turn];
+      mark.style.height = Math.max(2,Math.abs(value)/2) + "%";
+      mark.style[value >= 0 ? "bottom" : "top"] = "50%";
+      mark.style.background = value === 0 ? "#bac6ce" : colors[value > 0 ? 0 : 1];
+      return btn;
+    });
+    add("p", insights, "P1 above • P2 below. Select a bar to inspect the attack.");
+    const breakdown = add("div",insights,"","damage-detail");
+    function showDamage(event, turn) {
+      breakdown.replaceChildren();
+      if (!event) return;
+      const side = event.attacker === 2 ? 0 : event.attacker;
+      const actualLoss = hp[turn-1][2-side] - hp[turn][2-side];
+      add("b",breakdown,"Attack " + turn + " · " + event.move);
+      const parts = [];
+      if (!saga) {
+        const base = pick[side].atk * .32;
+        const defense = (pick[1-side].def || 0) * .1;
+        parts.push(fmt(base) + " base");
+        if (defense) parts.push("− " + fmt(defense) + " defense");
+        if (event.superHit) parts.push("× 1.65 super");
+        if (event.mult !== 1) parts.push("× " + event.mult + " type");
+      }
+      parts.push(fmt(event.damage) + " damage");
+      if (event.damage - actualLoss > .001) parts.push(fmt(actualLoss) + " HP lost");
+      add("div",breakdown,parts.join(" → ") + (event.attacker === 2 ? " each" : ""));
+    }
+    const efficiency = add("div", insights, "", "hit-stats");
+    pick.forEach((fighter,i) => {
+      const hits = events.filter(e => e.attacker === i || e.attacker === 2);
+      const removed = maxHp[1-i] - hp.at(-1)[2-i];
+      const card = add("div", efficiency);
+      add("b", card, "P" + (i+1) + " · " + fighter.name).style.color = colors[i];
+      add("strong", card, hits.length ? fmt(removed/hits.length) + " HP / hit" : "No attacks");
+      add("span", card, fmt(removed) + " HP removed in " + hits.length + (hits.length === 1 ? " hit" : " hits"));
+      const peak = hits.reduce((best,e) => !best || e.damage > best.damage ? e : best, null);
+      if (peak) add("span",card,"Peak damage " + fmt(peak.damage) + " · #" + peak.turn);
+    });
+    add("h3", insights, "What would change the result?");
+    add("p", insights, "Each row changes one stat for this match. The engine recalculates attack order, damage and the winner.");
+    const controls = add("div", insights, "", "scenario-controls");
+    const side = add("select", controls);
+    side.setAttribute("aria-label","Fighter to adjust");
+    pick.forEach((p,i) => add("option",side,"P"+(i+1)+" · "+p.name).value = i);
+    side.value = winner === 0 ? 1 : 0;
+    const stat = add("select",controls);
+    stat.setAttribute("aria-label","Stat to adjust");
+    const stats = saga ? {power:"Power"} : {atk:"Attack",hp:"Starting HP"};
+    if (mode === "Dokkan") stats.def = "Defense";
+    for (const [key,label] of Object.entries(stats)) add("option",stat,label).value=key;
+    const table = add("table",insights,"","scenario-table");
+    const headings = add("tr",add("thead",table));
+    for (const label of ["Change","Stat","Result","Attacks","HP left"]) add("th",headings,label);
+    const body = add("tbody",table);
+    const sensitivity = add("p",insights,"","sensitivity");
+    sensitivity.setAttribute("aria-live","polite");
+    function compare() {
+      const i = Number(side.value), key = stat.value, original = pick[i][key];
+      body.replaceChildren();
+      const simulate = delta => {
+        const value = delta === 0 ? original : Math.max(key === "def" ? 0 : 1, Math.round(original*(100+delta)/100));
+        const pair = [...pick];
+        pair[i] = {...pair[i],[key]:value};
+        return {value, plan: BattleEngine.plan(...pair,{typeAdv})};
+      };
+      for (const delta of [-10,0,5,10,20]) {
+        const {value,plan} = simulate(delta);
+        const tr = add("tr",body);
+        tr.className = !delta ? "original" : plan.winner !== winner ? "flipped" : "";
+        const ending = plan.events.at(-1).hp;
+        const left = plan.winner == null ? ending.map(fmt).join(" / ") : fmt(ending[plan.winner]);
+        for (const cell of [delta ? (delta>0?"+":"")+delta+"%" : "Actual",fmt(value),outcome(plan),plan.events.length,left])
+          add("td",tr,cell);
+      }
+      let threshold;
+      for (let step=1;step<=100;step++) {
+        const delta = winner === i ? -step : step;
+        const trial = simulate(delta);
+        if (trial.plan.winner !== winner) {
+          threshold = "First result change at " + (delta>0?"+":"") + delta + "% " +
+            stats[key].toLowerCase() + " (" + fmt(trial.value) + "). " + outcome(trial.plan) + ".";
+          break;
+        }
+      }
+      sensitivity.textContent = (threshold || "Same result through " + (winner===i ? "−100%" : "+100%") + ".") +
+        " Tested in 1% steps, rounded to whole stats. Minimum " + (key==="def" ? "0." : "1.");
+    }
+    side.onchange = stat.onchange = compare;
+    compare();
     function inspect(t) {
       const turn = Math.max(0, Math.min(events.length, Math.round(t)));
       record.turn = turn;
+      leadLabel.textContent = (turn ? "Attack " + turn : "Start") + " · " + describeLead(turn);
+      bars.forEach((bar,index) => bar.setAttribute("aria-pressed",String(index+1===turn)));
       input.value = turn;
       const row = hp[turn],
         e = events[turn - 1];
+      showDamage(e,turn);
       guide.attr("x1", x(turn)).attr("x2", x(turn));
       dots.attr("cx", x(turn)).attr("cy", (d) => y(percent(row, d.side)));
       const actor = e && (e.attacker === 2 ? "Clash" : "P" + (1 + e.attacker));
