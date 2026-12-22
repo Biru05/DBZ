@@ -714,11 +714,100 @@ export function director(arena, fighters, quality, trimExtras = () => false) {
     };
   }
 
-  function frame(e, t, final, events) {
+  // The playhead is shared with the simulation. No timers or independent
+  // particle loop: a paused or replayed shot has exactly the same geometry.
+  function drawAscension(x, ground, radius, progress, strength, detail) {
+    const release = ramp(progress,.54,.98);
+    const pulse = Math.sin(Math.PI * ramp(progress,.49,.68));
+    ctx.save();
+    ctx.translate(x,ground);
+    ctx.scale(radius,radius);
+    ctx.lineJoin="round";
+    ctx.globalAlpha=strength;
+    const halo = ctx.createRadialGradient(0,-.47,.17,0,-.47,.7);
+    halo.addColorStop(0,"#ffdf5800");
+    halo.addColorStop(.45,"#ffcd3866");
+    halo.addColorStop(1,"#ff940000");
+    ctx.fillStyle=halo;
+    ctx.fillRect(-.7,-1.17,1.4,1.4);
+
+    // Two tapered curtains leave the face and silhouette readable.
+    for (const sign of [-1,1]) {
+      ctx.save();
+      ctx.scale(sign,1);
+      ctx.beginPath();
+      ctx.moveTo(.05,0);
+      for(let k=0;k<12;k++){
+        const y=k/12;
+        const edge=.15+.25*Math.sin(Math.PI*(y+.04));
+        const flicker=.045*Math.sin(36*progress+4*k+sign);
+        ctx.lineTo(edge+flicker,-y*.96);
+        ctx.lineTo(edge+.09+flicker,-y*.96-.14-.04*pulse);
+      }
+      ctx.lineTo(.02,-1.13-.08*pulse);
+      ctx.bezierCurveTo(.35,-.76,.42,-.22,.05,0);
+      const flame=ctx.createLinearGradient(0,0,0,-1.15);
+      flame.addColorStop(0,"#ff9e1ab0");
+      flame.addColorStop(.43,"#fffcaada");
+      flame.addColorStop(1,"#ffe33822");
+      ctx.fillStyle=flame;
+      ctx.fill();
+      if(detail && progress>.25){
+        ctx.beginPath();
+        const phase=Math.floor(progress*18)+sign*3;
+        for(let j=0;j<11;j++){
+          const dx=.36+.09*Math.sin(phase*3+j*7.5)+.04*Math.cos(phase+j);
+          ctx.lineTo(dx,-.13-j*.078);
+        }
+        ctx.strokeStyle="#ffbb45";
+        ctx.lineWidth=.019;
+        ctx.stroke();
+        ctx.strokeStyle="#fffedd";
+        ctx.lineWidth=.007;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    if(detail) {
+      // Lift fragments from the floor, then scatter them along ballistic arcs.
+      const lift=ease(progress,.03,.51)*(1-release*release);
+      ctx.fillStyle=dust;
+      ctx.beginPath();
+      for(let k=0;k<detail*8;k++){
+        const offset=(k%2 ? -1:1)*(.31+(k*7%13)*.026+release*.53);
+        const y=-lift*(.04+(k*11%17)*.03)-.5*release*(1-release);
+        const r=.008+.005*(k%4);
+        ctx.moveTo(offset-r,y);
+        ctx.lineTo(offset+.4*r,y-1.7*r);
+        ctx.lineTo(offset+r,y+.3*r);
+        ctx.closePath();
+      }
+      ctx.fill();
+    }
+    if(pulse>0){
+      ctx.globalAlpha=.48*pulse;
+      glow(0,-.48,.81,"#ffdf60");
+    }
+    if(release>0 && release<1){
+      ctx.globalAlpha=(1-release)**2;
+      ctx.strokeStyle="#fff8bf";
+      ctx.lineWidth=.042*(1-release)+.005;
+      const r=.24+2.9*(1-(1-release)**2);
+      ctx.beginPath();
+      ctx.ellipse(0,0,r,r*.115,0,0,tau);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0,-.45,r*.68,0,tau);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function frame(e, t, final, events, ascent=null) {
     if (!visible) return;
     if (quality() !== level) resize();
     // The contact hold repeats the same frame until the clock releases it.
-    if(lastEvent===e && lastTime===t) return;
+    if(ascent===null && lastEvent===e && lastTime===t) return;
     lastEvent=e; lastTime=t;
     if (currentEvents !== events) {
       currentEvents = events;
@@ -736,10 +825,21 @@ export function director(arena, fighters, quality, trimExtras = () => false) {
     const impact = t < 0.55 ? 0 : (1 - after) ** 4;
     const focus = ease(t, 0, 0.48) * (1 - ease(t, 0.57, 1));
     const dramatic=level>0 && (final || e.superHit || route.reversal);
-    const letterbox=dramatic && t>.04 && t<.84;
+    const powering = ascent!==null;
+    const intensity = powering ? ease(ascent,0,.44)*(1-ease(ascent,.69,1)) : 0;
+    const detail = trimExtras() ? 0 : level;
+    const letterbox = powering ? detail>0 && ascent<.88 : dramatic && t>.04 && t<.84;
     if (arena.classList.contains("power-shot")!==letterbox)
       arena.classList.toggle("power-shot",letterbox);
     const points = fighters.map((f,i) => footwork(route,i,e,t,final));
+    if (powering) {
+      for (const i of e.transformed) {
+        const body=points[i];
+        body.motion = undefined;
+        body.alt += size*.055*intensity;
+        body.tilt -= body.dir*5*intensity;
+      }
+    }
     const midpoint = (points[0].x + points[1].x) * .5;
     let pan = 0, zoom = 1, shake = 0;
     if (level) {
@@ -753,7 +853,8 @@ export function director(arena, fighters, quality, trimExtras = () => false) {
       const lead = clash || warp ? 0 : (points[actor].x-midpoint);
       const pushIn = (final ? .225 : dramatic ? .17 : rush ? .035 : .065)*gather;
       const approach = rush ? .145 : route.pursuit ? .10 : .052;
-      const requested = 1 + strength*(pushIn + approach*focus +
+      const push = powering ? intensity*(w<560 ? .115 : .23) : 0;
+      const requested = 1 + push + strength*(pushIn + approach*focus +
         (route.reversal ? .068 : .025)*follow + .18*finish + .055*impact);
       const span = Math.abs(points[0].x-points[1].x);
       const framing = Math.max(w*.21,size*.91);
@@ -765,7 +866,8 @@ export function director(arena, fighters, quality, trimExtras = () => false) {
       const offset = w*.5-midpoint;
       const direction = clash ? 0 : Math.sign(points[1-actor].x-points[actor].x);
       shake = direction * strength * impact * (2+route.force*6) * Math.cos(after*31);
-      const desired = strength*(track+bias+center)+shake;
+      const subject = powering && !clash ? points[e.transformed[0]].x : midpoint;
+      const desired = strength*(track+bias+center)+shake + (w*.5-subject)*.55*intensity;
       const limit = w*(.036 + .65*(zoom-1));
       pan = Math.max(offset-room, Math.min(offset+room, Math.max(-limit,Math.min(limit,desired))));
       landscape.style.transform = "translate3d(" + (pan*(rush ? .58 : .37)) + "px,0,0) scale(" +
@@ -774,7 +876,7 @@ export function director(arena, fighters, quality, trimExtras = () => false) {
     // In performance mode retire the nearly transparent burst early. Keep
     // updating the rigs and HUD at display rate throughout the recovery.
     if ((!level || trimExtras()) && light.style.opacity !== "0") light.style.opacity = "0";
-    const resting = !level && (t > .83 || (rush && !kind && t < first && slip));
+    const resting = !powering && !level && (t > .83 || (rush && !kind && t < first && slip));
     if (!resting || !canvasClean) ctx.clearRect(0, 0, w, h);
     canvasClean = resting;
     for (const [i, p] of points.entries()) {
@@ -856,8 +958,16 @@ export function director(arena, fighters, quality, trimExtras = () => false) {
       }
     }
     // Composite a fixed vignette instead of rasterising a full canvas gradient.
-    const dim=dramatic && !trimExtras() ? Math.round(20*(.37*focus + .08*impact))/20 : 0;
+    const dim=powering ? intensity*(detail ? .78 : .44) : dramatic && !trimExtras() ? Math.round(20*(.37*focus + .08*impact))/20 : 0;
     if(lastShade!==dim){shade.style.opacity=String(dim);lastShade=dim;}
+    if (powering) {
+      light.style.opacity = "0";
+      for (const i of e.transformed) {
+        const p = points[i];
+        drawAscension(p.x, floor-p.alt, size*zoom, ascent, intensity, detail);
+      }
+      return;
+    }
     if (resting) return;
     const victim = points[1 - actor];
     const target = clash ? w * 0.5 : victim.x;

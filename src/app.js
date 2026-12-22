@@ -80,6 +80,7 @@
       "bars",
       "trails",
       "hpt",
+      "meters",
       "start",
       "pause",
       "skip",
@@ -231,6 +232,8 @@
     if (!canMove()) {
       scene?.reset();
       S.cut?.classList.add("hidden");
+      if (clock?.pending) completeEvolution();
+      activeAnimations.forEach(a => a.cancel());
     }
   }
   reduced.addEventListener("change", applyQuality);
@@ -263,6 +266,20 @@
     const event = S.match.events[clock.turn];
     const final = clock.turn === S.match.events.length - 1;
     const knockout = final && event.hp.includes(0);
+    // Extra presentation time comes after recovery, never inside a damage step.
+    if (clock.charging) {
+      const progress = Math.min(1, clock.time / 1520);
+      if (progress >= .54 && !clock.revealed) revealEvolution();
+      if (clock.revealed) {
+        const fade = Math.min(1,(progress-.54)*9);
+        S.move.style.opacity = String(.54+.46*fade);
+        clock.statLine.style.transform = "translateY("+((1-fade)*5)+"px)";
+      }
+      scene?.frame(event, 1, false, S.match.events, progress);
+      if (progress >= 1) completeEvolution();
+      frameId = requestAnimationFrame(tick);
+      return;
+    }
     const { windup, travel, hold, recovery } = event.staging;
     // Map elapsed milliseconds to the atlas drawing keys. All media use
     // the same contact instant, even if the frame crosses it at 4x speed.
@@ -309,7 +326,12 @@
         finish();
         return;
       }
-      clock = { turn: S.index, time: 0 };
+      if (clock.pending) {
+        clock.charging = true;
+        clock.time = 0;
+        S.arena.dataset.ascension = "gather";
+        S.move.textContent = event.transformed.map(i => S.pick[i].name).join(" + ") + " · ENERGY FULL";
+      } else clock = { turn: S.index, time: 0 };
     }
     frameId = requestAnimationFrame(tick);
   }
@@ -427,7 +449,7 @@
         })
         .catch(() => {}); // Keep the original poses if optional art fails.
     }
-    import("./director.js?v=18")
+    import("./director.js?v=20")
       .then((module) => {
         if (arena.isConnected && !S.finished)
           scene = module.director(arena, S.fighters, quality, () => trimExtras);
@@ -1459,7 +1481,7 @@
   function stageScreen() {
     if (!navigator.connection?.saveData && !lowDevice) {
       // One small local module. No stage-specific images are prefetched.
-      import("./director.js?v=18").catch(() => {});
+      import("./director.js?v=20").catch(() => {});
     }
 
     E("h2", "screen-title", "SELECT STAGE", S.main);
@@ -1763,6 +1785,57 @@
     E("span","evo-hint",hint,panel);
   }
 
+  function energyMeter(parent, side) {
+    const meter = E("div","ki-meter",undefined,parent);
+    meter.setAttribute("role","progressbar");
+    meter.setAttribute("aria-label","P"+(side+1)+" transformation energy");
+    meter.setAttribute("aria-valuemin","0");
+    meter.setAttribute("aria-valuemax","100");
+    meter.setAttribute("aria-valuenow","0");
+    const label = E("div","ki-value","ENERGY 0",meter);
+    const fill = E("i","",undefined,E("div","ki-rail",undefined,meter));
+    S.meters[side] = {meter,label,fill};
+  }
+
+  function updateEnergy(event,animate) {
+    event.energy?.forEach((amount,i) => {
+      const gauge = S.meters[i];
+      if (!gauge) return;
+      const {meter,label,fill} = gauge;
+      const previous = Number(meter.getAttribute("aria-valuenow"));
+      if (previous === amount) return;
+      meter.setAttribute("aria-valuenow",amount);
+      label.textContent = "ENERGY " + amount;
+      fill.style.transform = "scaleX(" + amount/100 + ")";
+      if (animate) animateNode(fill,[
+        {transform:"scaleX("+previous/100+")"},
+        {transform:fill.style.transform}
+      ],{duration:240/S.speed,easing:"ease-out"});
+    });
+  }
+
+  function revealEvolution() {
+    clock.revealed = true;
+    const sides = clock.pending.transformed;
+    sides.forEach(transformSide);
+    S.arena.dataset.ascension = "release";
+    S.move.textContent = sides.length > 1 ? "DOUBLE ASCENSION · SUPER SAIYAN" :
+      S.match.evolution[sides[0]].name.toUpperCase();
+    // A simultaneous change is a mirror match, so both paths share the same stats.
+    const from = S.pick[sides[0]], to = S.match.evolution[sides[0]];
+    const delta = key => [from,to].map(r=>r[key].toLocaleString("en-US")).join(" → ");
+    clock.statLine = E("div","evo-delta","ATK "+delta("atk")+"   DEF "+delta("def"),S.move);
+  }
+
+  function completeEvolution() {
+    if (!clock.revealed) clock.pending.transformed.forEach(transformSide);
+    delete S.arena.dataset.ascension;
+    S.move.style.opacity = "";
+    S.move.textContent = "";
+    // A disabled motion preference during recovery must not skip the next hit.
+    clock = { turn:S.index, time:0 };
+  }
+
   function transformSide(i) {
     const form = S.match.evolution[i];
     const rig = S.fighters[i];
@@ -1780,6 +1853,10 @@
     health.querySelector(":scope > span").textContent =
       form.element + " / ATK " + fmt(form.atk) + " / DEF " + fmt(form.def);
     health.classList.add("evolved");
+    S.meters[i].label.textContent = "SSJ 100";
+    const log = E("div","evo-event","P"+(i+1)+" → "+form.name+" · "+form.element+
+      " · ATK "+fmt(form.atk)+" · DEF "+fmt(form.def),S.log);
+    if (clock?.charging) scrollLog(log.parentElement);
   }
 
   function battleScreen() {
@@ -1833,6 +1910,7 @@
     S.bars = [];
     S.trails = [];
     S.hpt = [];
+    S.meters = [];
     S.pick.forEach((r, i) => {
       let h = E("div", "health side" + i, undefined, hud);
       const emblem = E("div", "emblem", "", h);
@@ -1869,6 +1947,7 @@
               (r.def === null ? "N/A" : fmt(r.def)),
         h,
       );
+      if (S.match.evolution?.[i]) energyMeter(h,i);
     });
     S.banner = E("div", "battle-banner", "READY?", arena);
     S.move = E("div", "move-caption", "", arena);
@@ -1902,6 +1981,7 @@
         stop();
         if (!S.index) S.log.replaceChildren();
         scene?.reset();
+        if (clock?.pending) completeEvolution();
         activeAnimations.forEach((a) => a.cancel());
         while (S.index < S.match.events.length) step(false);
         scrollLog(S.log);
@@ -2053,7 +2133,7 @@
         S.match.maxHp[i].toLocaleString() +
         " HP";
     });
-    for (const i of e.transformed || []) transformSide(i);
+    updateEnergy(e, animate);
     const name = e.attacker === 2 ? "Both fighters" : (e.forms || S.pick)[e.attacker].name;
     S.banner.textContent = "";
     S.move.textContent =
@@ -2068,10 +2148,10 @@
       `${String(e.turn).padStart(2, "0")}  ${name} · ${e.move} · −${e.damage.toLocaleString()} HP${e.mult !== 1 ? " · type " + e.mult + "×" : ""}`,
       S.log,
     );
-    for (const i of e.transformed || []) {
-      const form = S.match.evolution[i];
-      E("div","evo-event","P"+(i+1)+" → "+form.name+" · "+form.element+
-        " · ATK "+fmt(form.atk)+" · DEF "+fmt(form.def),S.log);
+    if (e.transformed?.length) {
+      if (animate && scene && canMove() && S.index < S.match.events.length)
+        clock.pending = e;
+      else e.transformed.forEach(transformSide);
     }
     if (animate) {
       scrollLog(S.log);
