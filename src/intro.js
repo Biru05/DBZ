@@ -6,7 +6,6 @@
   root.insertAdjacentHTML("beforebegin", `<section hidden id="film" role="dialog" aria-modal="true" aria-label="Battleverse opening film">
 <canvas width="40" height="60" aria-hidden="true"></canvas>
 <div id="opening">
-  <div class="opening-brand">DRAGON BALL <b>Z</b></div>
   <button id="begin" aria-describedby="audio-note"><span aria-hidden="true"></span> TAP TO BEGIN</button>
   <small id="audio-note">PLAYS WITH SOUND</small>
 </div>

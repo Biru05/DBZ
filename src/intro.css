@@ -46,8 +46,6 @@ html.intro-active,html.intro-active body{overflow:hidden;background:#020509}
   mask-image:linear-gradient(90deg,transparent,#000 24% 76%,transparent)
 }
 #opening:after{background:linear-gradient(#050812ed,transparent 37%,#0a0a151f 50%,#070916de 77%,#050710),radial-gradient(ellipse,transparent 28%,#020413ba)}
-#opening .opening-brand{position:absolute;top:9%;font:italic 950 clamp(17px,3.6vh,38px) Arial,sans-serif;letter-spacing:.08em;color:#ffda7b;text-shadow:0 3px 1px #643016,0 5px 18px #000}
-#opening b{color:#ff4032;font-size:1.35em}
 #film #begin{font:bold italic clamp(15px,2vh,20px) Arial,sans-serif;letter-spacing:.12em;color:#241200;padding:0 32px;min-height:56px;transform:skew(-9deg);border:1px solid #fff7b8;border-radius:5px;background:linear-gradient(#fff0af,#ffba53);box-shadow:0 3px #a75014,0 0 35px #ff990044;transition:transform .2s}
 #film #begin:hover{transform:skew(-9deg) scale(1.04)}
 #film #begin:focus:not(:focus-visible){outline:0}
