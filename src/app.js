@@ -207,6 +207,7 @@
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const lowDevice =
     navigator.connection?.saveData || navigator.hardwareConcurrency <= 4;
+  let trimExtras = false;
   let autoLevel = lowDevice ? 0 : 1;
   S.quality = "Auto";
   const quality = () =>
@@ -248,10 +249,11 @@
     lastFrame = now;
     // Count missed refresh intervals. Intermittent dropped frames should
     // also trigger a step down. Ignore suspensions and isolated long tasks.
-    if (S.quality === "Auto" && autoLevel > 0 && dt > 0 && dt < 100 && canMove()) {
+    if (!trimExtras && (S.quality === "Cinematic" || (S.quality === "Auto" && autoLevel > 0)) && dt > 0 && dt < 100 && canMove()) {
       debt = Math.max(0, debt + (dt > 23 ? Math.min(2, Math.round(dt / 16.67) - 1) : -0.06));
       if (debt >= 3.5) {
-        autoLevel--;
+        if (S.quality === "Cinematic") trimExtras = true;
+        else autoLevel--;
         debt = 0;
         applyQuality();
       }
@@ -422,10 +424,10 @@
         })
         .catch(() => {}); // Keep the original poses if optional art fails.
     }
-    import("./director.js?v=17")
+    import("./director.js?v=18")
       .then((module) => {
         if (arena.isConnected && !S.finished)
-          scene = module.director(arena, S.fighters, quality);
+          scene = module.director(arena, S.fighters, quality, () => trimExtras);
       })
       .catch(() => {
         if (arena.isConnected)
@@ -451,6 +453,7 @@
     S.banner.textContent = "FIGHT!";
     S.log.replaceChildren();
     debt = 0;
+    trimExtras = false;
     clock = { turn: 0, time: 0 };
     schedule();
   }
@@ -1452,7 +1455,7 @@
   function stageScreen() {
     if (!navigator.connection?.saveData && !lowDevice) {
       // One small local module. No stage-specific images are prefetched.
-      import("./director.js?v=17").catch(() => {});
+      import("./director.js?v=18").catch(() => {});
     }
 
     E("h2", "screen-title", "SELECT STAGE", S.main);
@@ -1877,6 +1880,7 @@
       S.quality,
       (value) => {
         S.quality = value;
+        trimExtras = false;
         debt = 0;
         if (value === "Auto") autoLevel = lowDevice ? 0 : 1;
         applyQuality();

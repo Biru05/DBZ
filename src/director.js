@@ -72,7 +72,7 @@ function movementPlan(events, builds, styles) {
   });
 }
 
-export function director(arena, fighters, quality) {
+export function director(arena, fighters, quality, trimExtras = () => false) {
   const canvas = document.createElement("canvas");
   canvas.className = "impact-layer";
   canvas.setAttribute("aria-hidden", "true");
@@ -99,7 +99,7 @@ export function director(arena, fighters, quality) {
     ctx.fillStyle = dust;
     ctx.globalAlpha = .85 * (1-phase*phase);
     ctx.beginPath();
-    for (let j=0;j<level*9;j++) {
+    for (let j=0;j<(trimExtras() ? 7 : level*9);j++) {
       const spread = .17 + (j*37%17)/22;
       const dx = (j%2 ? -1 : 1)*size*phase*spread*force;
       const rise = 4*phase*(1-phase)*size*(.04+(j*23%13)/55)*force;
@@ -131,8 +131,8 @@ export function director(arena, fighters, quality) {
     if (!level) landscape.style.transform = "";
     const ratio = Math.min(
       window.devicePixelRatio || 1,
-      [w > 900 ? .46 : .65, .9, 1.5][level],
-      Math.sqrt(1900000 / Math.max(1, w * h)),
+      [w > 900 ? .46 : .65, w>900 ? .67 : .9, w>900 ? .8 : 1.35][level],
+      Math.sqrt(540000 / Math.max(1, w * h)),
     );
     canvas.width = Math.ceil(w * ratio);
     canvas.height = Math.ceil(h * ratio);
@@ -407,7 +407,7 @@ export function director(arena, fighters, quality) {
     const ghost = trails[i],
       source = fighters[i];
     const visible =
-      level &&
+      level && !trimExtras() &&
       !p.hidden &&
       ((route.rush && p.attacking && t > 0.28 && t < 0.51) ||
         (p.hurt && t > 0.58 && t < 0.76) ||
@@ -590,7 +590,10 @@ export function director(arena, fighters, quality) {
         tilt += 11*force*bounce;
       }
       if (final) {
-        tilt -= 65 * settle;
+        // A single damped landing, then settle flat.
+        const bounce = Math.sin(Math.PI*ease(t,landing,.985));
+        alt += size*.052*bounce;
+        tilt -= 65 * settle - 9*bounce;
         alt -= size * 0.07 * settle;
       } else {
         x = mix(x, to, ease(t,landing-.055,1));
@@ -674,6 +677,13 @@ export function director(arena, fighters, quality) {
         x -= facing*size*.16*step;
         if (step>.4) motion="block";
       }
+    }
+    if (!attacking && !warp && t < .55) {
+      const brace = Math.sin(Math.PI*ease(t,.29,.55));
+      const heavy = builds[i] === "heavy";
+      alt -= size*(heavy ? .025 : .055)*brace;
+      tilt -= (heavy ? 5 : 11)*brace;
+      if (!motion && brace>.5) motion="block";
     }
     alt = Math.min(alt,size*.31);
     // A recovering defender plants and springs into their own next attack.
@@ -763,7 +773,7 @@ export function director(arena, fighters, quality) {
     }
     // In performance mode retire the nearly transparent burst early. Keep
     // updating the rigs and HUD at display rate throughout the recovery.
-    if (!level && light.style.opacity !== "0") light.style.opacity = "0";
+    if ((!level || trimExtras()) && light.style.opacity !== "0") light.style.opacity = "0";
     const resting = !level && (t > .83 || (rush && !kind && t < first && slip));
     if (!resting || !canvasClean) ctx.clearRect(0, 0, w, h);
     canvasClean = resting;
@@ -846,7 +856,7 @@ export function director(arena, fighters, quality) {
       }
     }
     // Composite a fixed vignette instead of rasterising a full canvas gradient.
-    const dim=level ? Math.round(20*((dramatic ? .37:.14)*focus + .08*impact))/20 : 0;
+    const dim=dramatic && !trimExtras() ? Math.round(20*(.37*focus + .08*impact))/20 : 0;
     if(lastShade!==dim){shade.style.opacity=String(dim);lastShade=dim;}
     if (resting) return;
     const victim = points[1 - actor];
@@ -854,7 +864,7 @@ export function director(arena, fighters, quality) {
     const targetY = clash ? floor - size * 0.63 : victim.y;
     // Pool a single soft light behind the cast. It tracks the projectile
     // before contact and briefly illuminates the ground on impact.
-    if (level) {
+    if (level && !trimExtras()) {
       const source = points[actor];
       const brightness = t < .55
         ? (wave ? .46 : .21) * charge * (source.hidden ? 0 : 1)
@@ -944,6 +954,14 @@ export function director(arena, fighters, quality) {
       const radius = size * (0.08 + 0.62 * phase);
       ctx.save();
       ctx.globalAlpha = 0.75 * (1 - phase);
+      // Tiles lift on the tournament floor. Other stages shed dust or spray.
+      if (stage===2 && (final || e.superHit)) {
+        ctx.fillStyle=dust;
+        for(let j=-2;j<=2;j++){
+          const lift=size*(.06+.03*Math.abs(j))*4*phase*(1-phase);
+          ctx.fillRect(target+j*radius*.56,floor-lift,size*.044,size*.019);
+        }
+      }
       ctx.strokeStyle = dust;
       ctx.lineWidth = 3;
       ctx.beginPath();

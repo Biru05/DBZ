@@ -1812,3 +1812,12 @@
 }
 #app:not([data-page=roster]) header .brand {width:auto;min-width:0;flex:1 1 auto}
 #app:not([data-page=roster]) header .motion-toggle {position:absolute;right:3%;left:auto;top:50%;transform:translateY(-50%);flex:none}
+
+#app main .fighter-card .card-text small.type-label {font-size:11px!important;line-height:1.35}
+#app .fight-running .landscape {will-change:transform}
+#app .fight-running .arena-vignette {height:34%;bottom:auto;background:linear-gradient(#020713cc,transparent)}
+#app .fight-running .focus-shade {will-change:opacity}
+#app .battlefield.fight-running:not(.is-paused) ~ .opening-moves:not(:hover):not(:focus-within) {opacity:.74}
+#app[data-page=battle]:has(.fight-running:not(.is-paused)) :is(.mode-tab,.nav):not(.active):not(:hover):not(:focus-visible) {opacity:.8}
+#app header .motion-toggle {z-index:10}
+#app header .brand {pointer-events:none}
