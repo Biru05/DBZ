@@ -1021,11 +1021,17 @@
     const header = E("header", "", undefined, root);
     shenronBanner(header);
     const brand = E("div", "brand", undefined, header);
-    E("span", "ball", "★", brand);
+    const constellation = E("div", "header-orbs", undefined, header);
+    constellation.setAttribute("aria-hidden", "true");
+    for (let i = 1; i <= 7; i++) {
+      const orb = E("i", "", "★".repeat(i), constellation);
+      orb.style.setProperty("--orbit", i);
+    }
     const title = E("div", "", undefined, brand);
-    E("span", "franchise", "DRAGON BALL Z", title);
+    const franchise = E("span", "franchise", "DRAGON BALL ", title);
+    E("b", "", "Z", franchise);
     E("h1", "", "BATTLEVERSE", title);
-    E("small", "", "Battle simulator • Combat analytics", title);
+    E("small", "", "BATTLE SIMULATOR • COMBAT ANALYTICS", title);
     let nav = E("nav");
     [
       ["roster", "01  FIGHTERS"],
