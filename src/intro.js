@@ -6,10 +6,9 @@
   root.insertAdjacentHTML("beforebegin", `<section hidden id="film" role="dialog" aria-modal="true" aria-label="Battleverse opening film">
 <canvas width="40" height="60" aria-hidden="true"></canvas>
 <div id="opening">
-  <button id="begin" aria-describedby="audio-note"><span aria-hidden="true"></span> TAP TO BEGIN</button>
-  <small id="audio-note">PLAYS WITH SOUND</small>
+  <button id="begin"><span aria-hidden="true"></span> TAP TO BEGIN</button>
 </div>
-<video playsinline preload="none" aria-label="Battleverse introduction"></video>
+<video muted playsinline preload="none" aria-label="Battleverse introduction"></video>
 <div id="notice" hidden role="status"></div>
 <div id="impact" hidden>
 <img id="clash" alt="" src="assets/clash.jpg" decoding="async" fetchpriority="low">
@@ -298,7 +297,7 @@ function showImpact(){
     };
     videoFrame = v.requestVideoFrameCallback(next);
   }
-  // The last second of audio overlaps the logo. Follow the playback clock
+  // Follow the playback clock
   // if the browser skips the last video frame or lacks frame callbacks.
   let clockFrame;
   function checkClash() {
@@ -401,8 +400,8 @@ function showImpact(){
   function startFilm() {
     if (closing || f.hidden) return;
     f.classList.remove("ready");
-    v.muted = false;
-    v.src = "assets/impact.mp4?v=2";
+    v.muted = true;
+    v.src = "assets/impact.mp4?v=3";
     update();
     awaitImpact();
     toggle.focus({preventScroll: true});

@@ -50,7 +50,23 @@ html.intro-active,html.intro-active body{overflow:hidden;background:#020509}
 #film #begin:hover{transform:skew(-9deg) scale(1.04)}
 #film #begin:focus:not(:focus-visible){outline:0}
 #film #begin span{display:inline-block;margin-right:8px;border-left:.68em solid currentColor;border-top:.4em solid transparent;border-bottom:.4em solid transparent}
-#opening small{font-size:10px;letter-spacing:.24em;margin-top:19px;color:#fff2dd;text-shadow:0 1px 3px #000}
 @media(max-aspect-ratio:4/5){#opening:before{mask-image:none}}
-@media(max-height:480px){#film.ready #opening{padding-bottom:14vh}#film #begin{min-height:44px}#opening small{margin-top:12px}#film.ready .transport{padding:8px}}
+@media(max-height:480px){#film.ready #opening{padding-bottom:14vh}#film #begin{min-height:44px}#film.ready .transport{padding:8px}}
 @media(prefers-reduced-motion:reduce){#film #begin{transition:none}}
+
+#app footer .credits {
+  flex: 0 0 100%;
+  min-width: 0;
+  font: 13px/1.5 system-ui, sans-serif;
+  color: #c7d6df;
+  letter-spacing: normal;
+  text-transform: none;
+}
+#app footer:has(.credits) { flex-wrap: wrap }
+#app footer .credits summary {
+  cursor: pointer;
+  color: #ffda93;
+  padding: 12px 0;
+}
+#app footer .credits p { max-width: 74ch; margin: 0 0 8px }
+#app footer .credits a { color: #80e5ff }

@@ -992,6 +992,16 @@
     if (S.page === "roster" && window.playIntro) {
       button("↻ REPLAY INTRO", window.playIntro, foot, "btn outline replay-intro");
     }
+    const credits = E("details", "credits", undefined, foot);
+    E("summary", "", "Credits & disclaimer", credits);
+    E("p", "", "BATTLEVERSE is an independent, non-commercial fan project exploring data visualisation and simulated battles. It has no affiliation with or endorsement from the Dragon Ball rights holders.", credits);
+    E("p", "", "Dragon Ball characters, branding and third-party artwork belong to their respective owners.", credits);
+    const source = E("p", "", "Opening footage adapted from ", credits);
+    const original = E("a", "", "the original YouTube Short", source);
+    original.href = "https://www.youtube.com/shorts/eCMpv-Co2PQ";
+    original.target = "_blank";
+    original.rel = "noopener noreferrer";
+    source.append(". The silent edit adds the BATTLEVERSE title reveal.");
     if (!S.rows.length) foot.style.visibility = "hidden";
     E(
       "span",
