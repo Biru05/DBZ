@@ -22,7 +22,7 @@ export function review(main, history, initial, stages, select, replay) {
       "#" +
         (history.length - index) +
         " · " +
-        mode +
+        mode + (match.evolution ? " Evolution" : "") +
         " / " +
         pick.map((p) => p.name).join(" vs ") +
         " / " +
@@ -58,7 +58,7 @@ export function review(main, history, initial, stages, select, replay) {
       content,
       winner == null
         ? "Draw · " + match.reason
-        : pick[winner].name +
+        : (match.finalForms || pick)[winner].name +
             " wins with " +
             fmt(hp.at(-1)[winner + 1]) +
             " HP",
@@ -138,7 +138,7 @@ export function review(main, history, initial, stages, select, replay) {
     const percent = (row, i) => (100 * row[i + 1]) / maxHp[i];
     const saga = mode === "Saga Power";
     const outcome = plan => plan.winner == null ? "Draw" : "P" + (plan.winner + 1) + " wins";
-    const alternate = saga ? null : BattleEngine.plan(...pick, {typeAdv: !typeAdv});
+    const alternate = saga ? null : BattleEngine.plan(...pick, {typeAdv: !typeAdv, evolution:match.evolution});
     if (alternate) {
       const changed = alternate.winner !== winner;
       const explanation = add("div", story, "", "rule-impact");
@@ -190,8 +190,9 @@ export function review(main, history, initial, stages, select, replay) {
       add("b",breakdown,"Attack " + turn + " · " + event.move);
       const parts = [];
       if (!saga) {
-        const base = pick[side].atk * .32;
-        const defense = (pick[1-side].def || 0) * .1;
+        const forms = event.forms || pick;
+        const base = forms[side].atk * .32;
+        const defense = (forms[1-side].def || 0) * .1;
         parts.push(fmt(base) + " base");
         if (defense) parts.push("− " + fmt(defense) + " defense");
         if (event.superHit) parts.push("× 1.65 super");
@@ -213,7 +214,7 @@ export function review(main, history, initial, stages, select, replay) {
       if (peak) add("span",card,"Peak damage " + fmt(peak.damage) + " · #" + peak.turn);
     });
     add("h3", insights, "What would change the result?");
-    add("p", insights, "Each row changes one stat for this match. The engine recalculates attack order, damage and the winner.");
+    add("p", insights, "Each row changes one starting stat for this match. The engine recalculates attack order, damage and the winner.");
     const controls = add("div", insights, "", "scenario-controls");
     const side = add("select", controls);
     side.setAttribute("aria-label","Fighter to adjust");
@@ -237,7 +238,7 @@ export function review(main, history, initial, stages, select, replay) {
         const value = delta === 0 ? original : Math.max(key === "def" ? 0 : 1, Math.round(original*(100+delta)/100));
         const pair = [...pick];
         pair[i] = {...pair[i],[key]:value};
-        return {value, plan: BattleEngine.plan(...pair,{typeAdv})};
+        return {value, plan: BattleEngine.plan(...pair,{typeAdv, evolution:match.evolution})};
       };
       for (const delta of [-10,0,5,10,20]) {
         const {value,plan} = simulate(delta);

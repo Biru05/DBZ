@@ -1821,3 +1821,27 @@
 #app[data-page=battle]:has(.fight-running:not(.is-paused)) :is(.mode-tab,.nav):not(.active):not(:hover):not(:focus-visible) {opacity:.8}
 #app header .motion-toggle {z-index:10}
 #app header .brand {pointer-events:none}
+
+/* Dokkan battle rules */
+#app .evo-panel {
+  display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 10px;
+  font-size:13px;color:#d4e1ef;line-height:1.4
+}
+#app .evo-switch {display:flex;padding:3px;background:#050e1ae0;border:1px solid #46556a;border-radius:12px}
+#app .evo-option {
+  min-height:44px;padding:6px 18px;font:700 12px/1.2 system-ui;letter-spacing:.05em;
+  color:#c6d8ed;background:none;border:1px solid transparent;border-radius:9px;text-transform:uppercase
+}
+#app .evo-option[aria-pressed=true] {
+  color:#201402;background:linear-gradient(165deg,#fff2be,#ffb446);border-color:#ffdb88
+}
+#app .evo-option:enabled:hover {border-color:#ffdc95}
+#app .evo-option:disabled {cursor:default}
+#app .evo-event,#app .evo-rule,#app .health.evolved b {color:#ffdd88}
+#app .evo-event {padding:6px 0;font-weight:700}
+#app.arena-expanded .evo-panel {display:none}
+@media(max-width:640px){
+  #app .evo-panel {gap:6px 9px;font-size:12px}
+  #app .evo-option {font-size:11px;padding:6px 8px}
+  #app .evo-hint {flex:1 1 136px}
+}

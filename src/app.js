@@ -7,6 +7,7 @@
       profiles: [],
       mode: "Dokkan",
       typeAdv: true,
+      evolution: false,
       rarity: "All rarities",
       variant: "All variants",
       pick: [null, null],
@@ -286,7 +287,7 @@
         event.attacker !== 2
       ) {
         S.cut.replaceChildren();
-        portrait(S.pick[event.attacker], S.cut, "cutin-art");
+        portrait((event.forms || S.pick)[event.attacker], S.cut, "cutin-art");
         E("strong", "", event.move, S.cut);
         S.cut.classList.remove("hidden");
       }
@@ -344,6 +345,7 @@
       }
       return sheets.get(src);
     }
+    if (S.match.evolution) decode("assets/gold.webp").catch(()=>{});
     const poses = new Image();
     poses.decoding = "async";
     if (S.pick.some((r) => !golden(r) && ["Goku", "Vegeta"].includes(profileFor(r)?.name))) {
@@ -385,6 +387,7 @@
           .then(() => {
             if (!rig.isConnected) return;
             const pose = E("div", "pose " + name, undefined, rig);
+            if (rig.dataset.evolved) pose.classList.add("golden");
             pose.setAttribute("aria-hidden", "true");
             rig.classList.add("posed");
           })
@@ -442,7 +445,7 @@
     }
     if (clock) return;
     S.main
-      .querySelectorAll(".opening-moves select")
+      .querySelectorAll(".opening-moves select,.evo-switch button")
       .forEach((input) => (input.disabled = true));
     const rules = S.main.querySelector(".type-toggle input");
     if (rules) rules.disabled = true;
@@ -516,7 +519,7 @@
     S.expand.textContent = S.expanded ? "↙ COLLAPSE ARENA" : "↗ EXPAND ARENA";
     S.expand.setAttribute("aria-pressed", String(S.expanded));
     root
-      .querySelectorAll("header,footer,.mode-bar,.battle-below,.opening-moves")
+      .querySelectorAll("header,footer,.mode-bar,.battle-below,.opening-moves,.evo-panel")
       .forEach((node) => {
         node.inert = S.expanded;
       });
@@ -766,6 +769,7 @@
   }
   function changeMode(mode) {
     stop();
+    S.evolution = false;
     S.mode = mode;
     S.slot = 0;
     S.savedOnly = false;
@@ -1013,7 +1017,7 @@
     try {
       const [, analysis] = await Promise.all([
         window.d3 || import("./d3.min.js"),
-        import("./analysis.js?v=16"),
+        import("./analysis.js?v=19"),
       ]);
       if (!page.isConnected) return;
       pending.remove();
@@ -1685,7 +1689,7 @@
       const queue = queues[event.attacker];
       if (!queue) continue;
       // Keep recorded supers verbatim, including variation and skill-level labels.
-      const recorded = event.superHit && S.pick[event.attacker].superAttack;
+      const recorded = event.superHit && (event.forms || S.pick)[event.attacker].superAttack;
       const chosen = recorded
         ? sets[event.attacker].find(([, , pattern]) => pattern.test(recorded))
         : queue[0];
@@ -1717,7 +1721,7 @@
           openers[i] = { id: record.id, move: value };
           if (!clock && !S.finished)
             S.match = choreograph(
-              BattleEngine.plan(...S.pick, { typeAdv: S.typeAdv }),
+              currentPlan(),
               sets,
             );
         },
@@ -1727,11 +1731,62 @@
     E("small", "", "Changes the animation only. Stats decide damage.", panel);
   }
 
+  function currentPlan() {
+    const evolution = S.evolution ? S.pick.map(r => S.routes.get(r.id)?.target || null) : null;
+    return BattleEngine.plan(...S.pick, {typeAdv:S.typeAdv, evolution});
+  }
+
+  function evolutionControls() {
+    if (S.mode !== "Dokkan" || S.routes.size !== 2) return;
+    const eligible = S.pick.map(r => S.routes.has(r.id));
+    const panel = E("section","evo-panel",undefined,S.main);
+    panel.setAttribute("aria-label","Battle mode");
+    const switches = E("div","evo-switch",undefined,panel);
+    for (const active of [false,true]) {
+      const option = button(active ? "Evolution" : "Classic", () => {
+        if (S.evolution === active || clock) return;
+        // The default lineup starts fully transformed. Offer an explicit base preset.
+        if (active && !eligible.some(Boolean)) {
+          S.pick = Array.from(S.routes.values(), route => route.from);
+          S.slot = 0;
+        }
+        S.evolution = active;
+        render();
+        S.main.querySelector('.evo-switch [aria-pressed="true"]').focus({preventScroll:true});
+      }, switches, "evo-option");
+      option.setAttribute("aria-pressed",String(active === S.evolution));
+    }
+    const eligibleNames = S.pick.flatMap((r,i)=>eligible[i]?["P"+(i+1)+" "+r.name]:[]).join(" + ");
+    const hint = !eligibleNames ? "Evolution loads base Goku vs Vegeta, replacing this lineup." :
+      S.evolution ? eligibleNames+" · Super Saiyan after two hits survived" :
+      eligibleNames+" can transform in Evolution.";
+    E("span","evo-hint",hint,panel);
+  }
+
+  function transformSide(i) {
+    const form = S.match.evolution[i];
+    const rig = S.fighters[i];
+    rig.dataset.evolved = "true";
+    rig.previousElementSibling?.querySelector(".echo-image")?.classList.add("golden");
+    rig.querySelector(".pose")?.classList.add("golden");
+    const health = S.hpt[i].closest(".health");
+    const title = health.querySelector("b");
+    title.title = title.textContent = form.name;
+    title.setAttribute("aria-label",form.name);
+    title.dataset.short = "SSJ " + S.pick[i].name;
+    const emblem = health.querySelector(".emblem");
+    emblem.replaceChildren();
+    portrait(form,emblem);
+    health.querySelector(":scope > span").textContent =
+      form.element + " / ATK " + fmt(form.atk) + " / DEF " + fmt(form.def);
+    health.classList.add("evolved");
+  }
+
   function battleScreen() {
-    let [a, b] = S.pick;
+    if (!S.pick.some(r => S.routes.has(r.id))) S.evolution = false;
     const sets = S.pick.map(fighterTechniques);
     S.match = choreograph(
-      BattleEngine.plan(a, b, { typeAdv: S.typeAdv }),
+      currentPlan(),
       sets,
     );
     S.finished = false;
@@ -1756,6 +1811,7 @@
         : "HP / ATK" + (S.mode === "Dokkan" ? " / DEF" : "") + " RULES",
       top,
     );
+    evolutionControls();
     let arena = E("section", "battlefield", undefined, S.main);
     world(arena, S.stage);
     if (!S.pick.every(hasSprites)) {
@@ -1903,6 +1959,15 @@
     );
     let rules = E("section", "rules", undefined, below);
     E("h3", "", "SIMULATION RULES / " + S.mode.toUpperCase(), rules);
+    if (S.match.evolution) {
+      E("p","evo-rule","EVOLUTION · Custom Dokkan pairings. Each eligible fighter gains 50 energy per hit survived. At 100, the new card supplies attack, defense, type and super move from the next attack. HP and turn order stay fixed.",rules);
+      S.match.evolution.forEach((to,i) => {
+        if (!to) return;
+        const from = S.pick[i];
+        E("p","", "P"+(i+1)+" · "+from.title+" (#"+from.id+") → "+to.title+" (#"+to.id+") · "+
+          from.element+" → "+to.element+" · ATK "+fmt(from.atk)+" → "+fmt(to.atk)+" · DEF "+fmt(from.def)+" → "+fmt(to.def),rules);
+      });
+    }
     if (S.mode === "Saga Power") {
       E(
         "p",
@@ -1928,7 +1993,7 @@
       E(
         "p",
         "",
-        "Optional type rule: AGL > STR > PHY > INT > TEQ > AGL. Advantage 1.2×, disadvantage 0.8×, otherwise 1×. Identical combat stats clash simultaneously and draw; matches end at knockout or 80 attacks.",
+        "Optional type rule: AGL > STR > PHY > INT > TEQ > AGL. Advantage 1.2×, disadvantage 0.8×, otherwise 1×. Identical combat stats and evolution paths clash simultaneously and draw; matches end at knockout or 80 attacks.",
         rules,
       );
     }
@@ -1988,7 +2053,8 @@
         S.match.maxHp[i].toLocaleString() +
         " HP";
     });
-    const name = e.attacker === 2 ? "Both fighters" : S.pick[e.attacker].name;
+    for (const i of e.transformed || []) transformSide(i);
+    const name = e.attacker === 2 ? "Both fighters" : (e.forms || S.pick)[e.attacker].name;
     S.banner.textContent = "";
     S.move.textContent =
       e.move.toUpperCase() +
@@ -2002,6 +2068,11 @@
       `${String(e.turn).padStart(2, "0")}  ${name} · ${e.move} · −${e.damage.toLocaleString()} HP${e.mult !== 1 ? " · type " + e.mult + "×" : ""}`,
       S.log,
     );
+    for (const i of e.transformed || []) {
+      const form = S.match.evolution[i];
+      E("div","evo-event","P"+(i+1)+" → "+form.name+" · "+form.element+
+        " · ATK "+fmt(form.atk)+" · DEF "+fmt(form.def),S.log);
+    }
     if (animate) {
       scrollLog(S.log);
       hitFeedback(e);
@@ -2010,7 +2081,7 @@
   function finish() {
     if (S.finished) return;
     S.main
-      .querySelectorAll(".opening-moves select")
+      .querySelectorAll(".opening-moves select,.evo-switch button")
       .forEach((input) => (input.disabled = false));
     const rules = S.main.querySelector(".type-toggle input");
     if (rules) rules.disabled = false;
@@ -2036,7 +2107,7 @@
     S.result.textContent = "";
     S.result.classList.remove("hidden");
     if (winner !== null) portrait(
-      S.pick[winner],
+      (S.match.finalForms || S.pick)[winner],
       S.result,
       "result-art",
     );
@@ -2057,7 +2128,7 @@
     E(
       "h2",
       "",
-      winner === null ? "MATCH DRAWN" : S.pick[winner].name,
+      winner === null ? "MATCH DRAWN" : (S.match.finalForms || S.pick)[winner].name,
       S.result,
     );
     E(
@@ -2139,6 +2210,7 @@
     S.pick = [...record.pick];
     S.slot = 0;
     S.stage = record.stage;
+    S.evolution = !!record.match.evolution;
     S.typeAdv = record.typeAdv;
     openers.splice(0, 2, ...record.openers);
     go("battle");
@@ -2425,6 +2497,7 @@
               (r.def === null || Number.isFinite(r.def))),
       )
       .sort((a, b) => Number(a.id) - Number(b.id));
+    S.routes = BattleEngine.pilot(S.rows);
     S.profiles = profiles.map((p) => ({
       name: asText(p.Name),
       canonical: canon(asText(p.Name)),
