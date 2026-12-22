@@ -57,7 +57,6 @@
     return a;
   }
   function clearEffects() {
-    hush();
     clock = null;
     S.replaying = null;
     S.lineupObserver?.disconnect();
@@ -179,148 +178,6 @@
       card.style.setProperty("--tilt-y", "0deg");
     });
   }
-  // One small synthesizer, unlocked by the listener. Nothing is fetched or
-  // scheduled ahead of the combat clock, including when scrubbing or skipping.
-  let audio, volume, noise;
-  const voices = new Set();
-  function hush() {
-    voices.forEach((node) => node.stop());
-    voices.clear();
-  }
-  function cue(kind) {
-    if (!S.sound || !audio || audio.state !== "running" || document.hidden)
-      return;
-    const start = audio.currentTime;
-    const voice = (wave, from, to, length, level, delay = 0) => {
-      const t = start + delay;
-      const gain = audio.createGain();
-      let source;
-      if (wave === "noise") {
-        source = audio.createBufferSource();
-        source.buffer = noise;
-        const filter = audio.createBiquadFilter();
-        filter.type = "bandpass";
-        filter.frequency.setValueAtTime(from, t);
-        filter.frequency.exponentialRampToValueAtTime(to, t + length);
-        source.connect(filter).connect(gain);
-      } else {
-        source = audio.createOscillator();
-        source.type = wave;
-        source.frequency.setValueAtTime(from, t);
-        source.frequency.exponentialRampToValueAtTime(to, t + length);
-        source.connect(gain);
-      }
-      gain.gain.setValueAtTime(0, t);
-      gain.gain.linearRampToValueAtTime(
-        level,
-        t + Math.min(length * 0.2, 0.018),
-      );
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
-      gain.connect(volume);
-      voices.add(source);
-      source.onended = () => {
-        voices.delete(source);
-        source.disconnect();
-        gain.disconnect();
-      };
-      source.start(t);
-      source.stop(t + length);
-    };
-    if (kind === "slip") {
-      voice("noise", 4600, 680, .105, .27);
-    } else if (kind === "parry") {
-      voice("noise", 2200, 560, .075, .38);
-      voice("triangle", 410, 128, .093, .19);
-    } else if (kind === "landing") {
-      const ring = [130,310,235,85][S.stage];
-      voice("noise", ring*7, ring, .24, .38);
-      voice("sine", ring, 42, .18, .28);
-    } else if (kind === "win") {
-      [392, 494, 587, 784].forEach((note, i) =>
-        voice("triangle", note, note, 0.44, 0.31, i * 0.088),
-      );
-    } else if (kind === "charge") {
-      voice("triangle", 105, 700, 0.42, 0.27);
-      voice("noise", 380, 2700, 0.36, 0.35);
-    } else if (kind === "bolt") {
-      voice("sine",920,105,.21,.26);
-      voice("noise",3400,1100,.13,.28);
-    } else if (kind === "heavy") {
-      voice("sine",115,34,.32,.7);
-      voice("noise",820,150,.24,.54);
-    } else if (kind === "dash") voice("noise", 2800, 260, 0.23, 0.58);
-    else if (kind === "hit" || kind === "super") {
-      voice("noise", 3100, 170, 0.18, 0.69);
-      voice("sine", 190, 41, kind === "super" ? 0.38 : 0.21, 0.8);
-      if (kind === "super") voice("noise", 780, 55, 0.55, 0.68, 0.032);
-    } else voice("sine", 540, 870, 0.105, 0.27);
-  }
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) hush();
-  });
-  root.addEventListener(
-    "click",
-    (e) => {
-      if (
-        e.target.closest(
-          ".nav,.mode-tab,.fighter-card,.stage-card,.corner,.profile-link,.save",
-        )
-      )
-        cue("pick");
-    },
-    true,
-  );
-  function soundControls(header) {
-    const panel = E("div", "sound-controls", undefined, header);
-    const toggle = button(
-      S.sound ? "SOUND ON" : "SOUND OFF",
-      async () => {
-        if (S.sound) {
-          S.sound = false;
-          hush();
-        } else {
-          try {
-            if (!audio) {
-              audio = new AudioContext();
-              volume = audio.createGain();
-              volume.gain.value = 0.3;
-              volume.connect(audio.destination);
-              noise = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
-              const data = noise.getChannelData(0);
-              for (let j = 0; j < data.length; j++)
-                data[j] = Math.random() * 2 - 1;
-            }
-            await audio.resume();
-            S.sound = true;
-            cue("pick");
-          } catch {
-            toast("Audio is unavailable in this browser.");
-            return;
-          }
-        }
-        toggle.setAttribute("aria-pressed", String(S.sound));
-        toggle.textContent = S.sound ? "SOUND ON" : "SOUND OFF";
-        level.hidden = !S.sound;
-      },
-      panel,
-      "btn outline audio-toggle",
-    );
-    toggle.setAttribute("aria-label", "Sound");
-    toggle.title = "Toggle sound";
-    toggle.setAttribute("aria-pressed", String(!!S.sound));
-    const level = E("input", "volume", undefined, panel);
-    level.type = "range";
-    level.max = 100;
-    level.setAttribute("aria-label", "Effects volume");
-    level.value = Math.round(100 * (volume?.gain.value ?? 0.3));
-    level.hidden = !S.sound;
-    level.oninput = () =>
-      volume.gain.setTargetAtTime(
-        Number(level.value) / 100,
-        audio.currentTime,
-        0.02,
-      );
-  }
   function motionControls(parent) {
     const b = button(
       canMove() ? "MOTION ON" : "MOTION OFF",
@@ -403,7 +260,7 @@
     const event = S.match.events[clock.turn];
     const final = clock.turn === S.match.events.length - 1;
     const knockout = final && event.hp.includes(0);
-    const { windup, travel, hold, recovery, landing } = event.staging;
+    const { windup, travel, hold, recovery } = event.staging;
     // Map elapsed milliseconds to the atlas drawing keys. All media use
     // the same contact instant, even if the frame crosses it at 4x speed.
     const contact = windup + travel;
@@ -418,8 +275,6 @@
       S.banner.textContent = "";
     if (!clock.cued) {
       clock.cued = true;
-      if (S.speed < 4)
-        cue(event.superHit || event.technique === "spirit" ? "charge" : /blast|wave/i.test(event.move) ? "bolt" : "dash");
       S.round.textContent = String(event.turn).padStart(2, "0");
       S.move.textContent = event.move.toUpperCase();
       if (
@@ -444,11 +299,6 @@
       if (final)
         S.banner.textContent = S.match.winner === null ? "DRAW" : "K.O.!";
       if (final) S.arena.classList.add("decided");
-    }
-    if (t >= landing && !clock.landed && canMove() && S.speed <= 2 &&
-        (knockout || event.superHit || /Rush|Meteor/.test(event.move))) {
-      clock.landed = true;
-      cue("landing");
     }
     if (t >= 1) {
       if (final) {
@@ -574,9 +424,7 @@
     import("./director.js?v=9")
       .then((module) => {
         if (arena.isConnected && !S.finished)
-          scene = module.director(arena, S.fighters, quality, beat => {
-            if (S.speed <= 2) cue(beat);
-          });
+          scene = module.director(arena, S.fighters, quality);
       })
       .catch(() => {
         if (arena.isConnected)
@@ -607,7 +455,6 @@
   }
 
   function hitFeedback(e) {
-    cue(e.superHit || S.index === S.match.events.length ? "super" : S.fighters[e.attacker]?.dataset.build==="heavy" ? "heavy" : "hit");
     if (!canMove()) return;
     const targets = e.attacker === 2 ? [0, 1] : [1 - e.attacker];
     for (const i of targets) {
@@ -650,7 +497,6 @@
   }
 
   function pauseVisuals(paused) {
-    if (paused) hush();
     S.arena?.classList.toggle("is-paused", paused);
     activeAnimations.forEach((a) => {
       if (paused) a.pause();
@@ -665,11 +511,6 @@
     document.body.style.overflow = S.expanded ? "hidden" : "";
     S.expand.textContent = S.expanded ? "↙ COLLAPSE ARENA" : "↗ EXPAND ARENA";
     S.expand.setAttribute("aria-pressed", String(S.expanded));
-    const sounds = root.querySelector(".sound-controls");
-    (S.expanded
-      ? S.main.querySelector(".battle-controls")
-      : root.querySelector("header")
-    ).append(sounds);
     root
       .querySelectorAll("header,footer,.mode-bar,.battle-below,.opening-moves")
       .forEach((node) => {
@@ -1095,7 +936,6 @@
       );
     }
     motionControls(header);
-    soundControls(header);
     applyQuality();
     nav.querySelector(".active")?.setAttribute("aria-current", "page");
     S.main
@@ -2170,7 +2010,6 @@
       if (a.playState === "paused") a.play();
     });
     let winner = S.match.winner;
-    if (winner !== null) cue("win");
     S.result.dataset.winner = winner === null ? "draw" : String(winner);
     S.banner.textContent = winner === null ? "DRAW" : "K.O.!";
     S.result.textContent = "";
@@ -2580,7 +2419,7 @@
       minute: "2-digit",
     });
     S.pick = defaults();
-    // Hydrate the shell without restarting the banner, audio controls or focus.
+    // Hydrate the shell without restarting the banner or moving focus.
     root.querySelector("nav").inert = false;
     root.querySelector(".live").textContent = "● " + S.rows.length.toLocaleString() + " BATTLE RECORDS";
     S.main.querySelector(".mode-bar").inert = false;
