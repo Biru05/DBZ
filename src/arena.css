@@ -1034,15 +1034,19 @@
   z-index: -1;
 }
 @media (max-width: 700px) {
+  #app .fighter-panel {
+    --portrait-height: clamp(85px, 25vw, 142px);
+  }
   #app .fighter-panel .hero-portrait {
-    height: 86%;
-    width: 70%;
-    right: -1%;
+    height: var(--portrait-height);
+    width: calc(100% - 68px);
+    right: 8px;
     left: auto;
-    top: 31px;
+    top: 58px;
+    mask-image: none;
   }
   #app .fighter-panel.side1 .hero-portrait {
-    left: -1%;
+    left: 8px;
     right: auto;
   }
   #app .fighter-panel .fighter-name {
@@ -1051,7 +1055,7 @@
     padding-top: 2px;
   }
   #app .fighter-panel .fighter-info {
-    padding-top: 69px;
+    padding-top: calc(var(--portrait-height) + 10px);
   }
   #app .fighter-panel .fighter-stats {
     flex-wrap: nowrap;
@@ -1339,9 +1343,6 @@
   }
   #app .lineup-dock:not([hidden]) {
     gap: 3px;
-  }
-  #app .fighter-panel .fighter-info {
-    padding-top: 69px;
   }
   #app .report .axis-title {
     font-size: 11px;
