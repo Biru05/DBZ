@@ -305,6 +305,8 @@
       panel,
       "btn outline audio-toggle",
     );
+    toggle.setAttribute("aria-label", "Sound");
+    toggle.title = "Toggle sound";
     toggle.setAttribute("aria-pressed", String(!!S.sound));
     const level = E("input", "volume", undefined, panel);
     level.type = "range";
@@ -336,6 +338,7 @@
       "motion-toggle",
     );
     b.setAttribute("aria-pressed", String(S.motion));
+    b.setAttribute("aria-label", "Motion");
     b.title = "Toggle decorative character and interface animations";
   }
   // A single playhead drives the impact, HUD and log. Pausing preserves sub-turn time.
@@ -1024,7 +1027,16 @@
     const constellation = E("div", "header-orbs", undefined, header);
     constellation.setAttribute("aria-hidden", "true");
     for (let i = 1; i <= 7; i++) {
-      const orb = E("i", "", "★".repeat(i), constellation);
+      const orb = E("i", "", "", constellation);
+      orb.style.top = 9 - (i - 4) ** 2 + "px";
+      const centerStar = i === 1 || i === 5 || i === 7;
+      if (centerStar) E("span", "", "", orb);
+      const count = i - Number(centerStar);
+      for (let j = 0; j < count; j++) {
+        const star = E("span", "", "", orb);
+        const angle = (j * 360 / count) + (count === 4 || count === 2 ? 45 : 0);
+        star.style.transform = "rotate(" + angle + "deg) translateY(-120%) rotate(" + -angle + "deg)";
+      }
       orb.style.setProperty("--orbit", i);
     }
     const title = E("div", "", undefined, brand);
