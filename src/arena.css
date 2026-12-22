@@ -1179,71 +1179,6 @@
     letter-spacing: 0.05em;
   }
 }
-#app .battlefield.complete:before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: #04091799;
-  z-index: 2;
-}
-#app .result {
-  --victor: #ffd476;
-  --win-glow: #ba520c72;
-  background:
-    radial-gradient(ellipse 53% 130% at 10% 65%, var(--win-glow), transparent),
-    repeating-linear-gradient(113deg, #fff1 0, transparent 1px 24px),
-    linear-gradient(120deg, #141b2bec, #0a1122f7);
-  border: 1px solid #ffffff50;
-  border-block: 2px solid var(--victor);
-  border-radius: 10px;
-  box-shadow: 0 15px 80px #050711b8;
-  width: min(700px, 92%);
-  padding: 26px 20px 22px 185px;
-  text-align: left;
-}
-#app .result[data-winner="1"] {
-  --victor: #77ecff;
-  --win-glow: #0a88e780;
-}
-#app .result small {
-  color: var(--victor);
-  font-size: 13px;
-  font-weight: 900;
-}
-#app .result h2 {
-  margin: 6px 0;
-  font-size: clamp(24px, 2.5vw, 39px);
-  line-height: 1.08;
-  overflow-wrap: anywhere;
-}
-#app .result p {
-  margin: 10px 0;
-  color: #e6e9f4;
-  font-size: 14px;
-}
-#app .result-art {
-  width: 178px;
-}
-#app .finisher {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  color: white;
-  font-size: 13px;
-  line-height: 1.45;
-  padding: 10px 0;
-  border-block: 1px solid #fff2;
-  margin-bottom: 12px;
-}
-#app .finisher span {
-  color: var(--victor);
-  font-size: 10px;
-  letter-spacing: 0.09em;
-  font-weight: 800;
-}
-#app .result .btn {
-  margin: 3px 6px 3px 0;
-}
 @media (max-width: 1190px) {
   #app .live {
     display: none;
@@ -1268,28 +1203,6 @@
   }
 }
 @media (max-width: 760px) {
-  #app .result {
-    padding: 15px;
-    text-align: center;
-  }
-  #app .result .result-art {
-    display: none;
-  }
-  #app .finisher {
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 4px;
-    margin-bottom: 6px;
-    padding: 7px 0;
-    font-size: 12px;
-  }
-  #app .result .btn {
-    padding: 9px;
-    font-size: 10px;
-  }
-  #app .result small {
-    font-size: 11px;
-  }
   #app .battle-controls {
     gap: 6px;
     padding: 8px;
@@ -1500,16 +1413,6 @@
 #app .match-story strong {text-transform:uppercase;color:#ffda8d;letter-spacing:.07em}
 #app .match-story span {flex:1 1 260px;overflow-wrap:anywhere}
 #app .match-story button {min-height:40px;font-size:13px;padding:8px 14px}
-#app .result[data-winner=draw] {padding-inline:18px;text-align:center;--victor:#e2ecff;--win-glow:#6388cd45}
-@media (prefers-reduced-motion:no-preference) {
-  #app:not(.motion-off) .result:not(.hidden) .result-art {animation:champion-in .46s cubic-bezier(.17,.85,.27,1.13) both}
-  #app:not(.motion-off) .result:not(.hidden) .finisher {animation:verdict-in .32s .13s ease-out both}
-  #app:not(.motion-off) .complete .victorious {animation:champion-light .85s ease-out both}
-}
-@keyframes champion-in {from {opacity:0;translate:-25% 0} to {opacity:1;translate:0 0}}
-@keyframes verdict-in {from {opacity:0;translate:0 7px} to {opacity:1;translate:0 0}}
-@keyframes champion-light {from {filter:brightness(1.6)} to {filter:brightness(1)}}
-
 /* Keep the static background and the transparent effects on separate layers. */
 #app .battlefield.fight-running {contain:layout paint}
 #app .fight-running .impact-layer {will-change:transform}
@@ -1680,26 +1583,6 @@
 @keyframes namek-light {from{transform:translateX(-5%);opacity:.45}to{transform:translateX(7%);opacity:.85}}
 @keyframes petal-fall {from{transform:translate(-6%,-12%);opacity:0}20%,80%{opacity:.8}to{transform:translate(7%,12%);opacity:0}}
 @keyframes ruin-rain {from{transform:translate(2%,-13%);opacity:0}15%,85%{opacity:.55}to{transform:translate(-2%,13%);opacity:0}}
-#app .victory-meter {display:flex;align-items:center;gap:12px;margin:10px 0 15px;color:var(--victor);font:700 12px system-ui}
-#app .victory-track {flex:1;overflow:hidden;background:#030813;border:1px solid #ffffff38;height:10px;transform:skewX(-18deg)}
-#app .victory-fill {height:100%;background:linear-gradient(90deg,var(--victor),#fff);transform-origin:left}
-#app .result.reveal {animation:reveal-winner .52s cubic-bezier(.18,.8,.22,1) both}
-#app .reveal .victory-fill {animation:reveal-health .58s .22s ease-out backwards}
-#app .result.reveal h2 {animation:verdict-in .36s .09s ease-out backwards}
-#app .result.reveal:after {
-  content:"";position:absolute;inset:0;pointer-events:none;
-  background:linear-gradient(108deg,transparent 37%,var(--victor) 49%,transparent 56%);
-  animation:winner-sheen .85s ease-out both;
-}
-@keyframes reveal-winner {
-  from{opacity:0;transform:translate(-50%,-48%) scale(.91)}
-  75%{opacity:1;transform:translate(-50%,-50%) scale(1.015)}
-  to{transform:translate(-50%,-50%) scale(1)}
-}
-@keyframes reveal-health {from{transform:scaleX(0)}}
-@keyframes winner-sheen {from{transform:translateX(-80%);opacity:0}42%{opacity:.16}to{transform:translateX(85%);opacity:0}}
-#app .result {overflow-x:hidden}
-#app.motion-off .result:after,#app[data-quality="performance"] .result:after {display:none}
 #app[data-quality="performance"] .stage-preview .landscape {animation:none}
 @media(prefers-reduced-motion:reduce){#app .result:after {display:none}}
 
@@ -1744,7 +1627,7 @@
 #app .report .scrub {min-height:32px;cursor:pointer}
 #app .count,#app .fighter-card .card-text small,#app .battle-heading,
 #app .fighter-panel .fighter-stats small,#app .stage-card small,
-#app .health small,#app .result .finisher span {font-size:12px;line-height:1.35}
+#app .health small {font-size:12px;line-height:1.35}
 #app .battle-controls :is(button,select),#app .opening-moves select,
 #app .filters :is(button,select),#app .profile-link,#app .result .btn,
 #app .sprite-filter,#app .highlights button {
@@ -1922,4 +1805,210 @@
   #app .evo-outcomes :is(td,th) {padding:7px 2px}
   #app .evo-outcomes thead {font-size:11px}
   #app .evo-jump {padding:8px}
+}
+
+/* Knockout and post-match presentation share the arena bounds. */
+#app .impact-stop .landscape {
+  filter: saturate(.22) contrast(1.12) brightness(.68);
+  transition: filter .18s;
+}
+#app .impact-stop .battle-banner {
+  z-index: 6;
+  font-style: italic;
+  color: #fff4bb;
+  text-shadow: 0 4px #ff9227, 0 8px #76300e, 0 12px 26px #090401;
+}
+#app .complete > :not(.result, .landscape) { visibility: hidden }
+#app .complete .landscape { filter: saturate(.4) blur(4px); animation: none }
+#app[data-quality=performance] .complete .landscape { filter: saturate(.4) }
+#app .battlefield.complete { container-type: size }
+#app .result {
+  --edge: #ffbf65;
+  --hue: 239 93 23;
+}
+#app .battlefield .result:not(.hidden) {
+  position: absolute;
+  inset: 0;
+  transform: none;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  overflow: auto;
+  display: flex;
+  text-align: left;
+  z-index: 8;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background:
+    radial-gradient(ellipse 34% 84% at 28% 54%,rgb(var(--hue) / .56),transparent),
+    linear-gradient(105deg,#080e1aba 12%,#071021ef 52%,#050b16f7 90%);
+  animation: none;
+}
+#app .result[data-winner="1"] { --edge: #7ceaff; --hue: 16 146 246 }
+#app .result[data-winner="draw"] { --edge: #c4caff; --hue: 119 115 244 }
+#app .verdict {
+  margin: auto;
+  display: grid;
+  position: relative;
+  grid-template-columns: 41% 59%;
+  align-items: center;
+  width: min(94%, 1080px);
+  padding: 14px 3% 14px 0;
+  row-gap: clamp(8px, 3cqh, 22px);
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+#app .champion {
+  position: relative;
+  isolation: isolate;
+  align-self: stretch;
+  grid-row: 1 / 4;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+#app .champion:before, #app .champion:after {
+  content: "";
+  position: absolute;
+  width: min(85%, 74cqh);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  z-index: -1;
+}
+#app .champion:before {
+  background:
+    radial-gradient(closest-side, #ffffff8a, rgb(var(--hue) / .24) 71%, transparent 92%),
+    repeating-radial-gradient(closest-side, transparent 0 79%, #ffffff3a 79.1% 79.5%, transparent 80% 95%, #ffffff4a 95.1% 95.5%, transparent 96% 100%);
+  box-shadow: 0 0 42px rgb(var(--hue) / .32), inset 0 0 44px rgb(var(--hue) / .33);
+}
+#app .champion:after {
+  border: 2px solid var(--edge);
+  mask-image: conic-gradient(#000 0 48deg, transparent 48deg 75deg, #000 75deg 80deg, transparent 80deg 135deg, #000 135deg 240deg,transparent 240deg 275deg,#000 275deg 285deg,transparent 285deg 310deg,#000 310deg);
+}
+#app .result .champion .result-art {
+  display: block;
+  position: static;
+  width: 100%;
+  height: min(84cqh, 500px);
+  object-fit: contain;
+  animation: none;
+  filter: drop-shadow(0 14px 7px #030712a6) drop-shadow(0 0 9px rgb(var(--hue) / .58));
+}
+#app .result .champion .silhouette, #app .champion .art-fallback {
+  display: grid;
+  place-items: center;
+  width: auto;
+  background: none;
+  font: italic 1000 clamp(36px, 8cqw, 128px)/1 Arial,sans-serif;
+  color: #fff;
+}
+#app .result[data-winner=draw] .champion .result-art { width: 50% }
+#app .verdict-title { min-width: 0 }
+#app .verdict-side, #app .finisher span, #app .verdict-stats span, #app .hp-label span {
+  font: 700 clamp(11px, 1cqw, 13px)/1.2 system-ui,sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: #c4cfe2;
+}
+#app .verdict-side { color: var(--edge); letter-spacing: .18em }
+#app .verdict-side:before {
+  content: "";
+  display: inline-block;
+  width: 24px;
+  height: .8em;
+  margin-right: 9px;
+  transform: skew(-22deg);
+  background: repeating-linear-gradient(90deg,var(--edge) 0 5px,transparent 5px 8px);
+}
+#app .verdict-word {
+  width: max-content;
+  margin: .035em 0 .09em;
+  font: italic 1000 clamp(44px, min(9.4cqw, 21cqh), 114px)/1 Arial,sans-serif;
+  letter-spacing: -.065em;
+  padding-right: .13em;
+  color: #ffdc83;
+  background: linear-gradient(#fffce4 9%,#ffe48c 46%,#f99a25 49%,#ffca5c 70%,#ffedb1 90%);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 2px #9c4d13) drop-shadow(0 4px 6px #04070c);
+}
+#app .result[data-winner=draw] .verdict-word { background-image: linear-gradient(white 20%,#b3c4ff 47%,#8186b4 50%,white 98%);filter: drop-shadow(0 3px #3d4370) }
+#app .result h2 {
+  font: italic 800 clamp(20px, min(2.9cqw, 7cqh), 38px)/1.05 Arial,sans-serif;
+  color: white;
+  margin: 0;
+  overflow-wrap: anywhere;
+  letter-spacing: -.03em;
+}
+#app .result h2.long-name { font-size: clamp(16px, 1.75cqw, 23px) }
+#app .verdict-summary { min-width: 0 }
+#app .hp-label, #app .finisher { display: flex; align-items: baseline; gap: 9px }
+#app .hp-label strong, #app .verdict-stats strong {
+  font: 800 clamp(17px, min(2.1cqw,5cqh), 27px)/1.1 Arial,sans-serif;
+}
+#app .hp-label b { margin-left: auto; color: var(--edge) }
+#app .hp-label .counting { font-size: 0 }
+#app .hp-label .counting:before { content: attr(data-count); font-size: clamp(17px, min(2.1cqw,5cqh), 27px) }
+#app .victory-track {
+  margin: 7px 0 clamp(9px, 3cqh, 18px);
+  height: 8px;
+  transform: skew(-18deg);
+  background: #ffffff21;
+}
+#app .victory-fill {
+  height: 100%;
+  min-width: 1px;
+  background: linear-gradient(90deg,rgb(var(--hue)),var(--edge));
+  box-shadow: 0 0 12px rgb(var(--hue) / .55);
+  transform-origin: left;
+}
+#app .finisher b { font-size: clamp(14px, 1.4cqw, 19px); overflow-wrap:anywhere; color:var(--edge) }
+#app .verdict-stats {
+  display: flex;
+  margin-top: 10px;
+  padding: clamp(9px, 2.6cqh, 18px) 0;
+  border-block: 1px solid #bbcfff38;
+  background: linear-gradient(90deg, transparent,#bbcfff0a,transparent);
+}
+#app .verdict-stats > div { display: grid; flex: 1; gap: 4px }
+#app .verdict-stats > div + div { border-left: 1px solid #ffffff24; padding-left: 4% }
+#app .verdict-actions { display: flex; gap: 12px }
+#app .verdict-actions .btn { margin: 0; min-height: 44px; padding: 8px 16px }
+#app .verdict-actions .outline { color: white; border-color: #ffffff59; background: #101928 }
+@container (max-width: 740px) {
+  #app .verdict { width: 100%; grid-template-columns: 34% 66%; padding: 12px 4%; row-gap: 12px }
+  #app .champion { grid-row: 1; margin-left: -10% }
+  #app .result .champion .result-art { height: min(33cqh, 36cqw) }
+  #app .verdict-word { font-size: 12.6cqw }
+  #app .result h2 { font-size: clamp(17px, 4.8cqw, 24px) }
+  #app .result h2.long-name { font-size: 14px }
+  #app .verdict-summary, #app .verdict-actions { grid-column: 1/-1 }
+  #app .verdict-stats span { font-size: 10px; letter-spacing: .025em }
+  #app .verdict-actions .btn { flex: 1 1 auto; padding: 6px; font-size: 11px }
+  #app .verdict-side { font-size: 10px; letter-spacing: .06em }
+  #app .verdict-stats > div + div { padding-left: 2.5% }
+}
+@container (max-height: 325px) {
+  #app .verdict { row-gap: 6px; padding-block: 6px }
+  #app .verdict-word { font-size: min(10cqw, 16cqh) }
+  #app .result h2 { font-size: 16px }
+  #app .victory-track { margin-block: 4px }
+  #app .verdict-stats { padding-block: 5px; margin-top: 6px }
+}
+@media (prefers-reduced-motion:no-preference) {
+  #app:not(.motion-off) .battlefield .result.reveal { animation: verdict-fade .26s ease-out both }
+  #app:not(.motion-off) .reveal .champion { animation: champion-in .54s cubic-bezier(.15,.77,.27,1.08) both }
+  #app:not(.motion-off) .reveal .verdict-word { animation: verdict-in .45s .04s ease-out both }
+  #app:not(.motion-off) .reveal .victory-fill { animation: health-in .68s .13s ease-out backwards }
+  #app:not(.motion-off) .reveal .verdict-stats { animation: stats-in .36s .12s ease-out backwards }
+}
+@keyframes verdict-fade { from { opacity: 0 } }
+@keyframes champion-in { from { opacity: 0; transform: translateX(-12%) scale(.88) } }
+@keyframes verdict-in { from { opacity: 0; transform: scale(1.25) } }
+@keyframes stats-in { from { opacity: 0; transform: translateY(8px) } }
+@keyframes health-in { from { transform: scaleX(0) } }
+@media (forced-colors:active) {
+  #app .verdict-word { -webkit-text-fill-color: CanvasText; filter: none }
 }

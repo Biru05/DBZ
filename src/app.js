@@ -280,17 +280,20 @@
       frameId = requestAnimationFrame(tick);
       return;
     }
-    const { windup, travel, hold, recovery } = event.staging;
+    const { windup, travel, recovery } = event.staging;
     // Map elapsed milliseconds to the atlas drawing keys. All media use
     // the same contact instant, even if the frame crosses it at 4x speed.
     const contact = windup + travel;
     const elapsed = clock.time;
     const hit = elapsed >= contact;
+    const cinematic = knockout && canMove() && S.speed === 1;
+    const hold = cinematic ? 355 : event.staging.hold;
+    const release = Math.min(1, Math.max(0, elapsed - contact - hold) / recovery);
     const t = !hit
       ? elapsed < windup
         ? .29 * elapsed / windup
         : .29 + .26 * (elapsed - windup) / travel
-      : Math.min(1, .55 + .45 * Math.max(0, elapsed-contact-hold) / recovery);
+      : .55 + .45 * (cinematic ? release ** 1.55 : release);
     if (clock.turn === 0 && t > 0.23 && S.banner.textContent === "FIGHT!")
       S.banner.textContent = "";
     if (!clock.cued) {
@@ -313,12 +316,16 @@
       clock.cutDone = true;
       S.cut.classList.add("hidden");
     }
-    if (canMove()) scene?.frame(event, t, knockout, S.match.events);
+    // Draw contact once, then keep that frame while the knockout caption lands.
+    const frozen = cinematic && hit && release === 0 && S.index > clock.turn;
+    if (!frozen && canMove()) scene?.frame(event, t, knockout, S.match.events);
     if (hit && S.index === clock.turn) {
       step(true);
-      if (final)
+      if (final) {
         S.banner.textContent = S.match.winner === null ? "DRAW" : "K.O.!";
-      if (final) S.arena.classList.add("decided");
+        S.arena.classList.add("decided");
+        if (cinematic) S.arena.classList.add("impact-stop");
+      }
     }
     if (t >= 1) {
       if (final) {
@@ -490,7 +497,7 @@
       const label = E(
         "div",
         "hit-number hit" + i,
-        "−" + fmt(e.hpLost[i]) + " HP",
+        "−" + exactStat.format(e.hpLost[i]) + " HP",
         S.arena,
       );
       const mark = scene?.marks[i];
@@ -2142,12 +2149,12 @@
     S.move.textContent =
       e.move.toUpperCase() +
       " / " +
-      BattleEngine.damageLabel(e, fmt).toUpperCase() +
+      exactStat.format(e.damage) + (e.attacker === 2 ? " DAMAGE EACH" : " DAMAGE") +
       (e.mult !== 1 ? " / TYPE " + e.mult + "×" : "");
     E(
       "p",
       e.superHit ? "super-log" : "",
-      `${String(e.turn).padStart(2, "0")}  ${name} · ${e.move} · ${BattleEngine.damageLabel(e, fmt)}${e.mult !== 1 ? " · type " + e.mult + "×" : ""}`,
+      `${String(e.turn).padStart(2, "0")}  ${name} · ${e.move} · ${BattleEngine.damageLabel(e, exactStat.format)}${e.mult !== 1 ? " · type " + e.mult + "×" : ""}`,
       S.log,
     );
     if (e.transformed?.length) {
@@ -2160,6 +2167,93 @@
       hitFeedback(e);
     }
   }
+  const exactStat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
+
+  function showRemainingHealth(parent, remaining, maximum, reveal) {
+    const ratio = remaining / maximum;
+    const percent = ratio < 0.0001 ? "<0.01" :
+      (100 * ratio).toLocaleString("en-US", { maximumFractionDigits: 2 });
+    const meter = E("div", "victory-meter", undefined, parent);
+    const label = E("div", "hp-label", undefined, meter);
+    const finalValue = exactStat.format(remaining);
+    const value = E("strong", "", finalValue, label);
+    E("span", "", "HP remaining", label);
+    E("b", "", percent + "%", label);
+    const track = E("div", "victory-track", undefined, meter);
+    const fill = E("div", "victory-fill", undefined, track);
+    fill.style.width = ratio * 100 + "%";
+    if (!reveal) return;
+
+    // Leave the final number in the live region while the visual counter runs.
+    value.setAttribute("aria-label", finalValue);
+    value.className = "counting";
+    value.dataset.count = "0";
+    const start = performance.now() + 130;
+    function count(now) {
+      if (!value.isConnected) return;
+      const t = Math.min(1, Math.max(0, (now - start) / 680));
+      if (t === 1 || !canMove()) {
+        value.classList.remove("counting");
+        return;
+      }
+      const current = remaining * (1 - (1 - t) ** 3);
+      value.dataset.count = exactStat.format(Number.isInteger(remaining) ? Math.floor(current) : Math.floor(current * 10) / 10);
+      requestAnimationFrame(count);
+    }
+    requestAnimationFrame(count);
+  }
+
+  function showVerdict() {
+    const { winner, events, maxHp, reason } = S.match;
+    const last = events.at(-1);
+    const draw = winner === null;
+    const reveal = canMove() && S.speed === 1 && S.arena.classList.contains("played");
+    const forms = S.match.finalForms || S.pick;
+    const result = S.result;
+    result.dataset.winner = draw ? "draw" : String(winner);
+    const panel = E("div", "verdict", undefined, result);
+    const art = E("div", "champion", undefined, panel);
+    art.setAttribute("aria-hidden", "true");
+    for (const side of draw ? [0, 1] : [winner]) {
+      const image = portrait(forms[side], art, "result-art");
+      if (image.tagName === "IMG") image.loading = "eager";
+    }
+    const title = E("div", "verdict-title", undefined, panel);
+    const corner = winner === 0 ? "P1 · RED CORNER" : "P2 · BLUE CORNER";
+    E("div", "verdict-side", draw ? reason : corner, title);
+    E("div", "verdict-word", draw ? "DRAW" : "VICTORY", title);
+    const name = draw ? (reason === "Turn limit" ? "Time expired" : "Double knockout") :
+      forms[winner].name;
+    const heading = E("h2", "", name, title);
+    if (name.length > 28) heading.classList.add("long-name");
+
+    const summary = E("div", "verdict-summary", undefined, panel);
+    if (!draw) showRemainingHealth(summary, last.hp[winner], maxHp[winner], reveal);
+    const line = E("div", "finisher", undefined, summary);
+    E("span", "", draw ? "Last exchange" : "Finisher", line);
+    E("b", "", last.move, line);
+    const stats = E("div", "verdict-stats", undefined, summary);
+    function metric(label, value) {
+      const item = E("div", "", undefined, stats);
+      E("strong", "", exactStat.format(value), item);
+      E("span", "", label, item);
+    }
+    metric("Attacks", events.length);
+    if (draw) {
+      metric("P1 HP", last.hp[0]);
+      metric("P2 HP", last.hp[1]);
+    } else {
+      metric("Damage", last.damage);
+      metric("HP lost", last.hpLost[1 - winner]);
+      metric("Overkill", last.overkill[1 - winner]);
+    }
+    const actions = E("div", "verdict-actions", undefined, panel);
+    button("REMATCH", battleScreenReset, actions, "btn primary");
+    button("VIEW MATCH ANALYSIS  →", () => go("intel"), actions, "btn outline");
+    result.classList.toggle("reveal", reveal);
+    result.classList.remove("hidden");
+  }
+
   function finish() {
     if (S.finished) return;
     S.main
@@ -2174,7 +2268,7 @@
     S.pause.textContent = "Ⅱ PAUSE";
     S.move.textContent = "";
     S.arena.classList.add("complete");
-    S.arena.classList.remove("decided");
+    S.arena.classList.remove("decided", "impact-stop");
     scene?.destroy();
     scene = null;
     stop();
@@ -2183,76 +2277,9 @@
     activeAnimations.forEach((a) => {
       if (a.playState === "paused") a.play();
     });
-    let winner = S.match.winner;
-    S.result.dataset.winner = winner === null ? "draw" : String(winner);
-    S.banner.textContent = winner === null ? "DRAW" : "K.O.!";
-    S.result.textContent = "";
-    S.result.classList.remove("hidden");
-    if (winner !== null) portrait(
-      (S.match.finalForms || S.pick)[winner],
-      S.result,
-      "result-art",
-    );
-    if (winner !== null) {
-      S.fighters[1 - winner].classList.add("defeated");
-      S.fighters[winner].classList.add("victorious");
-    }
+    S.banner.textContent = "";
     S.cut.classList.add("hidden");
-    E(
-      "small",
-      "",
-      winner === null
-        ? "DRAW / " + S.match.reason.toUpperCase()
-        : "VICTORY   /   " +
-            (winner === 0 ? "P1 · RED CORNER" : "P2 · BLUE CORNER"),
-      S.result,
-    );
-    E(
-      "h2",
-      "",
-      winner === null ? "MATCH DRAWN" : (S.match.finalForms || S.pick)[winner].name,
-      S.result,
-    );
-    E(
-      "p",
-      "",
-      winner === null
-        ? S.match.reason + " · " + S.index + " attacks"
-        : S.mode +
-            " · " +
-            S.index +
-            " attacks · " +
-            S.match.events.at(-1).hp[winner].toLocaleString() +
-            " HP remaining",
-      S.result,
-    );
-    const last = S.match.events.at(-1);
-    if (winner !== null) {
-      const ratio = last.hp[winner] / S.match.maxHp[winner];
-      const meter = E("div", "victory-meter", "", S.result);
-      const track = E("div", "victory-track", "", meter);
-      E("div", "victory-fill", "", track).style.width = (ratio * 100) + "%";
-      const percent = ratio < .0001 ? "<0.01" : (ratio*100).toLocaleString("en-US",{maximumFractionDigits:2});
-      E("strong", "", percent + "% HP", meter);
-      const line = E("div", "finisher", "", S.result);
-      E("span", "", "FINISHER", line);
-      E(
-        "b",
-        "",
-        last.move + " · " + BattleEngine.damageLabel(last, fmt),
-        line,
-      );
-    }
-    if (winner !== null && canMove() && S.speed === 1 && S.arena.classList.contains("played")) {
-      S.result.classList.add("reveal");
-    }
-    button("REMATCH", () => battleScreenReset(), S.result, "btn primary");
-    button(
-      "VIEW MATCH ANALYSIS  →",
-      () => go("intel"),
-      S.result,
-      "btn outline",
-    );
+    showVerdict();
     if (S.arena.parentElement.contains(document.activeElement))
       S.result.querySelector("button").focus({ preventScroll: true });
     S.start.disabled = false;

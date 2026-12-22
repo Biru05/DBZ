@@ -22,18 +22,45 @@ def verify(page):
 
     def result():
         page.wait_for_selector(".complete")
-        assert "1,820" in page.inner_text(".result")
+        assert page.inner_text(".result h2") == "Super Saiyan Goku"
+        assert page.inner_text(".hp-label strong") == "1,820"
+        assert page.locator(".verdict-stats strong").all_text_contents() == [
+            "5", "3,895", "3,315", "580",
+        ]
+        assert not page.locator(".result.reveal").count()  # skip, 4x or reduced motion
+        assert page.locator(".result").evaluate("e => e.scrollWidth <= e.clientWidth")
         assert page.locator(".combat-log p").count() == 5
         assert page.locator(".evo-event").count() == 2
         assert page.locator('.ki-meter[aria-valuenow="100"]').count() == 2
         assert not page.locator("[data-ascension]").count()
 
+    if page.locator("#skip").is_visible():
+        click("#skip")
+    page.wait_for_selector(".fighter-card")
     click(".nav:nth-child(3)")
-    click(".evo-option:last-child")
-    assert page.locator('.ki-meter[aria-valuenow="0"]').count() == 2
     start = ".battle-controls .primary"
     pause = ".battle-controls button:nth-child(2)"
     skip = ".battle-controls button:nth-child(3)"
+    click(start)
+    page.wait_for_selector(".impact-stop", timeout=30000)
+    page.wait_for_selector(".result.reveal")
+    page.wait_for_selector(".counting", state="detached")
+    assert page.inner_text(".hp-label strong") == "1,942"
+    assert page.inner_text(".finisher b") == "Final Flash"
+    assert page.locator(".verdict-stats strong").all_text_contents() == [
+        "8", "3,430", "763", "2,667",
+    ]
+    assert page.locator(".result").evaluate(
+        "e => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight"
+    )
+    original = page.inner_text(".result")
+    click(".result .primary")
+    click(skip)
+    assert page.inner_text(".result") == original
+    assert not page.locator(".result.reveal").count()
+
+    click(".evo-option:last-child")
+    assert page.locator('.ki-meter[aria-valuenow="0"]').count() == 2
     click(start)
     shot("gather")
     click(pause)
@@ -83,6 +110,19 @@ def verify(page):
     click(".report-head button")
     result()
     assert page.evaluate("window.reveals") == 0
+    page.emulate_media(reduced_motion="no-preference")
+    for mode in ["Dokkan", "Pettan", "Saga Power"]:
+        click(".nav:first-child")
+        if mode != "Dokkan":
+            page.get_by_text(mode, exact=True).first.click()
+        # Mirror match. Both fighters must remain visible on a draw.
+        for _ in range(2):
+            page.locator(".fighter-card").first.click()
+        click(".nav:nth-child(3)")
+        click(skip)
+        assert page.inner_text(".verdict-word") == "DRAW"
+        assert page.locator(".champion .result-art").count() == 2
+        assert not page.locator(".victory-meter").count()
     assert not errors, errors
 
 
