@@ -1049,7 +1049,7 @@
     try {
       const [, analysis] = await Promise.all([
         window.d3 || import("./d3.min.js"),
-        import("./analysis.js?v=22"),
+        import("./analysis.js?v=23"),
       ]);
       if (!page.isConnected) return;
       pending.remove();
@@ -2329,23 +2329,69 @@
   }
   function intel(analysis) {
     E("h2", "screen-title", "SCOUTER", S.main);
+    const views = S.history.length
+      ? [["overview", "Overview"], ["timeline", "Battle Timeline"], ["what-if", "What If"], ["fighters", "Fighter Intelligence"]]
+      : [["overview", "Overview"], ["fighters", "Fighter Intelligence"]];
+    const matchControls = E("div", "scouter-controls", undefined, S.main);
+    const tabs = E("div", "scouter-tabs", undefined, S.main);
+    tabs.setAttribute("role", "tablist");
+    tabs.setAttribute("aria-label", "Scouter views");
+    const panels = new Map();
+    const buttons = views.map(([id, label], index) => {
+      const tab = button(label, () => showTab(id), tabs, "scouter-tab");
+      tab.id = "scouter-tab-" + id;
+      tab.setAttribute("role", "tab");
+      const panel = E("section", "scouter-view", undefined, S.main);
+      panel.id = "scouter-" + id;
+      panel.tabIndex = 0;
+      panel.setAttribute("role", "tabpanel");
+      panel.setAttribute("aria-labelledby", tab.id);
+      tab.setAttribute("aria-controls", panel.id);
+      panels.set(id, panel);
+      tab.onkeydown = (event) => {
+        const next = {ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: views.length - 1}[event.key];
+        if (next === undefined) return;
+        event.preventDefault();
+        const target = (next + views.length) % views.length;
+        showTab(views[target][0]);
+        buttons[target].focus({ preventScroll: true });
+      };
+      return tab;
+    });
+    function showTab(id) {
+      views.forEach(([key], index) => {
+        panels.get(key).hidden = key !== id;
+        buttons[index].setAttribute("aria-selected", String(key === id));
+        buttons[index].tabIndex = key === id ? 0 : -1;
+      });
+      const controlsBottom = matchControls.hidden
+        ? tabs.previousElementSibling.getBoundingClientRect().bottom
+        : matchControls.getBoundingClientRect().bottom;
+      if (controlsBottom < 0) window.scrollBy(0, controlsBottom - 8);
+    }
+    showTab("overview");
+    const overview = panels.get("overview");
     if (S.history.length) {
       S.releaseChart = analysis.review(
-        S.main,
+        matchControls,
+        overview,
+        panels.get("timeline"),
+        panels.get("what-if"),
+        showTab,
         S.history,
         S.review,
         stages,
-        (record) => {
-          S.review = record;
-        },
+        (record) => { S.review = record; },
         replay,
       );
     } else {
-      const hint = E("section", "chart-panel first-fight", undefined, S.main);
+      matchControls.hidden = true;
+      const hint = E("section", "chart-panel first-fight", undefined, overview);
       E("p", "", "Finish a battle to unlock the HP timeline and replay.", hint);
       button("ENTER BATTLE →", () => go("battle"), hint, "btn primary");
     }
-    let cards = E("div", "intel-metrics", undefined, S.main);
+    const fighters = panels.get("fighters");
+    let cards = E("div", "intel-metrics", undefined, fighters);
     [
       ["DOKKAN VARIANTS", S.rows.filter((r) => r.mode === "Dokkan").length],
       ["PETTAN CARDS", S.rows.filter((r) => r.mode === "Pettan").length],
@@ -2357,7 +2403,7 @@
       E("strong", "", v.toLocaleString(), c);
     });
     if (S.pick.every(Boolean)) {
-      let p = E("section", "chart-panel", undefined, S.main);
+      let p = E("section", "chart-panel", undefined, fighters);
       E(
         "h3",
         "",
@@ -2437,8 +2483,8 @@
         });
       }
     }
-    S.main.append(cards);
-    let rank = E("section", "chart-panel", undefined, S.main);
+    fighters.append(cards);
+    let rank = E("section", "chart-panel", undefined, fighters);
     E(
       "h3",
       "",
@@ -2456,8 +2502,8 @@
         E("span", "", r.name + " / " + r.title + " / " + r.basis, row);
         E("strong", "", fmt(metric(r)), row);
       });
-    let archive = E("section", "chart-panel", undefined, S.main);
-    E("h3", "", "CHARACTER ARCHIVE / BASE-CHARACTER ARTWORK", archive);
+    const archive = E("details", "chart-panel", undefined, fighters);
+    E("summary", "", "Character archive", archive);
     const lookup = E("input","archive-search","",archive);
     lookup.type = "search";
     lookup.placeholder = "Search profiles by name or race";
@@ -2499,8 +2545,8 @@
       E("small", "", p.race, b);
     });
     filterArchive();
-    let note = E("section", "rules provenance", undefined, S.main);
-    E("h3", "", "DATA & SIMULATION NOTES", note);
+    const note = E("details", "rules provenance", undefined, fighters);
+    E("summary", "", "Data & simulation notes", note);
     E(
       "p",
       "",

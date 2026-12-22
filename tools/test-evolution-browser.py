@@ -83,7 +83,7 @@ def verify(page):
     result()
 
     click(".result .outline")
-    page.wait_for_selector(".damage-detail")
+    page.get_by_role("tab", name="What If").click()
     rows = page.locator(".evo-outcomes tbody tr")
     assert rows.count() == 4
     for row, expected in enumerate([
@@ -91,6 +91,8 @@ def verify(page):
         ["P2", "6", "0", "1,584"], ["P1", "5", "1,820", "0"],
     ]):
         assert rows.nth(row).locator("td").all_text_contents() == expected
+    page.get_by_role("tab", name="Battle Timeline").click()
+    page.wait_for_selector(".form-mark")
     assert page.locator(".form-mark").count() == 2
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     click(".evo-jump")

@@ -2012,3 +2012,182 @@
 @media (forced-colors:active) {
   #app .verdict-word { -webkit-text-fill-color: CanvasText; filter: none }
 }
+
+/* Scouter keeps match controls in one place across the analysis views. */
+#app .scouter-controls {
+  margin: 0 0 10px;
+}
+
+#app .scouter-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 4px;
+  padding: 5px;
+  background: #0d1925;
+  border: 1px solid #4ba99865;
+  border-radius: 10px;
+  box-shadow: 0 8px 18px #08121caa;
+}
+
+#app .scouter-tab {
+  min-height: 44px;
+  padding: 5px 4px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #c3d4df;
+  font: 700 clamp(11px, 2.85vw, 14px)/1.2 system-ui, sans-serif;
+}
+
+#app .scouter-tab:hover {
+  background: #21414d;
+}
+
+#app .scouter-tab[aria-selected="true"] {
+  color: #e6fff6;
+  background: linear-gradient(175deg, #284745, #14272e);
+  border-color: #68d0ba75;
+  box-shadow: inset 0 -2px #7ce5c4;
+}
+
+#app .scouter-view {
+  scroll-margin-top: 64px;
+}
+
+#app .scouter-view[hidden] {
+  display: none;
+}
+
+#app .scouter-view .chart-panel {
+  margin-block: 12px;
+}
+
+#app .scouter-view .scrub {
+  scroll-margin-top: 80px;
+}
+
+#app .scouter-verdict {
+  --corner-accent: #ffbe69;
+  --corner-tint: #b460262d;
+  background: radial-gradient(ellipse at 3% 0, var(--corner-tint), transparent 68%),
+    linear-gradient(135deg, #1b2b35, #0d1726);
+  border-top: 2px solid var(--corner-accent);
+}
+
+#app .scouter-verdict[data-winner="1"] {
+  --corner-accent: #7ceaff;
+  --corner-tint: #0089ce32;
+}
+
+#app .scouter-verdict[data-winner="draw"] {
+  --corner-accent: #c4caff;
+  --corner-tint: #7773f429;
+}
+
+#app .scouter-verdict h2 {
+  color: var(--corner-accent);
+  font-size: clamp(23px, 3.4vw, 42px);
+  letter-spacing: -.025em;
+}
+
+#app .scouter-verdict p {
+  font-size: 13px;
+  color: #c9d7e1;
+}
+
+#app .scouter-finish {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 14px 0;
+}
+
+#app .scouter-finish div {
+  padding: 10px 8px;
+  background: #091323b0;
+  border: 1px solid #ffffff21;
+  border-radius: 6px;
+}
+
+#app .scouter-finish dt {
+  color: #c9d7e1;
+  font-size: 12px;
+}
+
+#app .scouter-finish dd {
+  margin: 4px 0 0;
+  color: #fff;
+  font-size: clamp(14px, 3.5vw, 19px);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+#app .scouter-view .scenario-link {
+  margin-top: 12px;
+}
+
+#app .scouter-view .rule-impact {
+  background: #0b1e25;
+  border: 1px solid #70f7c54a;
+  padding: 12px;
+  border-radius: 8px;
+  margin-bottom: 16px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+#app .scouter-view .evo-timeline h3,
+#app .scouter-view .evo-timeline > small {
+  grid-column: 1 / -1;
+}
+
+#app .scouter-view details summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+  font-weight: 700;
+  color: #ffe2a4;
+}
+
+#app .scouter-view .report svg .tick text {
+  fill: #d0e4e6;
+}
+
+#app .scouter-view .report svg .hp-marker {
+  filter: drop-shadow(0 0 3px #a9fff6a0);
+}
+
+@media (forced-colors: active) {
+  #app .scouter-tab[aria-selected="true"] {
+    border-color: Highlight;
+    color: Highlight;
+  }
+}
+
+@media (min-width: 960px) {
+  #app .scouter-timeline {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+
+  #app .scouter-timeline .insights {
+    border-top: 0;
+    border-left: 1px solid #ffffff29;
+    padding-left: 20px;
+    margin-top: 0;
+  }
+
+  #app .scouter-timeline .insights h3 {
+    margin-top: 0;
+  }
+
+  #app .scouter-timeline .evo-timeline {
+    grid-column: 1 / -1;
+  }
+}

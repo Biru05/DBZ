@@ -1,8 +1,5 @@
 // Completed plans are separate from the editable lineup. Only this view needs D3.
-export function review(main, history, initial, stages, select, replay) {
-  const panel = document.createElement("section");
-  panel.className = "chart-panel report";
-  main.append(panel);
+export function review(panel, overview, timeline, whatIf, showTab, history, initial, stages, select, replay) {
   const add = (tag, parent, text, cls) => {
     const el = document.createElement(tag);
     if (cls) el.className = cls;
@@ -31,7 +28,9 @@ export function review(main, history, initial, stages, select, replay) {
   });
   list.value = history.indexOf(initial);
   const play = add("button", header, "▶ REPLAY", "btn primary");
-  const content = add("div", panel);
+  const content = add("section", overview, "", "chart-panel report scouter-verdict");
+  const timelinePanel = add("section", timeline, "", "chart-panel report scouter-timeline");
+  const scenarios = add("section", whatIf, "", "chart-panel report");
   let resize, current;
   play.onclick = () => replay(current);
   list.onchange = () => show(history[list.value]);
@@ -42,6 +41,9 @@ export function review(main, history, initial, stages, select, replay) {
     current = record;
     select(record);
     content.replaceChildren();
+    timelinePanel.replaceChildren();
+    const plot = add("div", timelinePanel, "", "scouter-plot");
+    scenarios.replaceChildren();
     const { pick, hp, match, mode, stage, typeAdv } = record;
     const { winner, maxHp, events } = match;
     const rule =
@@ -63,6 +65,19 @@ export function review(main, history, initial, stages, select, replay) {
             fmt(hp.at(-1)[winner + 1]) +
             " HP",
     );
+    content.dataset.winner = winner ?? "draw";
+    const final = events.at(-1);
+    const closing = add("dl", content, "", "scouter-finish");
+    const metrics = [
+      [winner == null ? "Last exchange" : "Finisher", final.move],
+      [final.attacker === 2 ? "Damage each" : "Damage", fmt(final.damage)],
+      ["Attacks", events.length],
+    ];
+    for (const [label, value] of metrics) {
+      const item = add("div", closing);
+      add("dt", item, label);
+      add("dd", item, value);
+    }
     const story = add("div", content, "", "match-story");
     if (winner === null) {
       add("strong", story, match.reason === "Turn limit" ? "Turn limit" : "Double knockout");
@@ -71,9 +86,9 @@ export function review(main, history, initial, stages, select, replay) {
     // Keep scenario calculations out of the scrubber and resize handlers.
     const changes = events.flatMap(e => (e.transformed || []).map(side => ({turn:e.turn, side})));
     const jumpButtons = [];
-    let energyReadout;
+    let energyReadout, transformationLog;
     if (match.evolution) {
-      const impact = add("section",content,"","evolution-review");
+      const impact = add("section",scenarios,"","evolution-review");
       const heading = add("div",impact,"","evolution-heading");
       add("h3",heading,"Evolution impact");
       const classic = BattleEngine.plan(...pick,{typeAdv});
@@ -110,10 +125,11 @@ export function review(main, history, initial, stages, select, replay) {
       }
       scenario(match.evolution.every(Boolean) ? "Both" : match.evolution[0]?"P1 only":"P2 only", match);
       add("small",impact,"Classic disables transformations. Every row uses the same starting cards and type rule.");
-      const timeline=add("div",impact,"","evo-timeline");
+      transformationLog = add("div", timelinePanel, "", "evo-timeline");
+      add("h3", transformationLog, "Transformation log");
       for (const {turn,side} of changes) {
         const from=pick[side], to=match.evolution[side];
-        const jump=add("button",timeline,"","evo-jump");
+        const jump=add("button",transformationLog,"","evo-jump");
         jump.type="button";
         jump.dataset.side=side;
         add("b",jump,"◆  After #"+turn+" · P"+(side+1)+" "+to.name);
@@ -122,36 +138,36 @@ export function review(main, history, initial, stages, select, replay) {
           const pct=(to[key]/from[key]-1)*100;
           add("span",jump,label+"  "+fmt(from[key])+" → "+fmt(to[key])+"  ("+(pct>0?"+":"")+fmt(pct)+"%)");
         }
-        jump.onclick=()=>{inspect(turn); input.focus();};
+        jump.onclick=()=>jumpToAttack(turn);
         jumpButtons.push({turn,jump});
       }
-      if (!changes.length) add("p",timeline,"No eligible fighter survived two hits. No form changed.");
-      else add("small",impact,"Select a change to inspect the hit that filled the energy gauge. New stats apply from the next attack. HP stays fixed at transformation.");
+      if (!changes.length) add("p",transformationLog,"No eligible fighter survived two hits. No form changed.");
+      else add("small",transformationLog,"Select a change to inspect the hit that filled the energy gauge. New stats apply from the next attack. HP stays fixed at transformation.");
     }
-    add("div", content, "HP remaining (%)   /   Attack number", "axis-title");
-    const key = add("div", content, "", "hp-key");
+    add("div", plot, "HP remaining (%)   /   Attack number", "axis-title");
+    const key = add("div", plot, "", "hp-key");
     pick.forEach((r, i) => {
       const side = add("div", key);
       add("b", side, "P" + (i + 1) + " · " + r.name);
       add("small", side, r.title + " / " + r.basis);
     });
     const chart = d3
-      .select(content)
+      .select(plot)
       .append("svg")
       .attr("role", "img")
       .attr(
         "aria-label",
         "Remaining HP as a percentage of each fighter’s starting HP by attack. Use the slider to inspect each attack.",
       );
-    const input = add("input", content, "", "scrub");
+    const input = add("input", plot, "", "scrub");
     input.type = "range";
     input.min = 0;
     input.max = events.length;
     input.value = record.turn;
     input.setAttribute("aria-label", "Inspect attack number");
-    const out = add("output", content, "", "readout");
-    if (match.evolution) energyReadout = add("div",content,"","energy-readout");
-    const summary = add("div", content, "", "highlights");
+    const out = add("output", plot, "", "readout");
+    if (match.evolution) energyReadout = add("div",plot,"","energy-readout");
+    const summary = add("div", plot, "", "highlights");
     const peak = events.reduce((a, b) => (a.damage >= b.damage ? a : b));
     const jumps = new Map([
       [0, "Start"],
@@ -184,7 +200,7 @@ export function review(main, history, initial, stages, select, replay) {
         " stayed ahead in HP percentage from then on.") + " P" + (winner + 1) +
         " finished with " + remaining + "% HP.");
       const jump = add("button", story, "Inspect #" + lead, "btn outline");
-      jump.onclick = () => { inspect(lead); input.focus(); };
+      jump.onclick = () => jumpToAttack(lead);
       if (lead < events.length && !jumps.has(lead))
         jumps.set(lead, "Final HP% lead · " + lead);
     }
@@ -199,16 +215,25 @@ export function review(main, history, initial, stages, select, replay) {
     const percent = (row, i) => (100 * row[i + 1]) / maxHp[i];
     const saga = mode === "Saga Power";
     const outcome = plan => plan.winner == null ? "Draw" : "P" + (plan.winner + 1) + " wins";
+    if (winner == null) {
+      const jump = add("button", story, "Inspect last exchange", "btn outline");
+      jump.onclick = () => jumpToAttack(events.length);
+    }
     const alternate = saga ? null : BattleEngine.plan(...pick, {typeAdv: !typeAdv, evolution:match.evolution});
     if (alternate) {
       const changed = alternate.winner !== winner;
-      const explanation = add("div", story, "", "rule-impact");
+      const explanation = add("div", scenarios, "", "rule-impact");
       add("b", explanation, changed ? "Type advantage changes the result. " : "Same outcome with either type setting. ");
       add("span", explanation, "With type advantage " + (typeAdv ? "off" : "on") +
         ", " + outcome(alternate) + " after " + alternate.events.length + " attacks" +
         (alternate.winner == null ? "." : " with " + fmt(alternate.events.at(-1).hp[alternate.winner]) + " HP."));
     }
-    const insights = add("section", content, "", "insights");
+    const scenarioLink = add("button", content, "Compare What If scenarios →", "btn outline scenario-link");
+    scenarioLink.onclick = () => {
+      showTab("what-if");
+      whatIf.focus();
+    };
+    const insights = add("section", timelinePanel, "", "insights");
     add("h3", insights, "Battle momentum");
     const leadLabel = add("div", insights, "", "lead-label");
     const ribbon = add("div", insights, "", "lead-bars");
@@ -276,9 +301,10 @@ export function review(main, history, initial, stages, select, replay) {
       const peak = hits.reduce((best,e) => !best || e.damage > best.damage ? e : best, null);
       if (peak) add("span",card,"Peak damage " + fmt(peak.damage) + " · #" + peak.turn);
     });
-    add("h3", insights, "What would change the result?");
-    add("p", insights, "Each row changes one starting stat. The engine recalculates attack order, damage and the winner." + (match.evolution ? " Transformed card stats stay fixed." : ""));
-    const controls = add("div", insights, "", "scenario-controls");
+    if (transformationLog) timelinePanel.append(transformationLog);
+    add("h3", scenarios, "What would change the result?");
+    add("p", scenarios, "Each row changes one starting stat. The engine recalculates attack order, damage and the winner." + (match.evolution ? " Transformed card stats stay fixed." : ""));
+    const controls = add("div", scenarios, "", "scenario-controls");
     const side = add("select", controls);
     side.setAttribute("aria-label","Fighter to adjust");
     pick.forEach((p,i) => add("option",side,"P"+(i+1)+" · "+p.name).value = i);
@@ -288,11 +314,11 @@ export function review(main, history, initial, stages, select, replay) {
     const stats = saga ? {power:"Power"} : {atk:"Attack",hp:"Starting HP"};
     if (mode === "Dokkan") stats.def = "Defense";
     for (const [key,label] of Object.entries(stats)) add("option",stat,label).value=key;
-    const table = add("table",insights,"","scenario-table");
+    const table = add("table",scenarios,"","scenario-table");
     const headings = add("tr",add("thead",table));
-    for (const label of ["Change","Stat","Result","Attacks","HP left"]) add("th",headings,label);
+    for (const label of ["Change","Stat","Result","Attacks","HP left"]) add("th",headings,label).scope = "col";
     const body = add("tbody",table);
-    const sensitivity = add("p",insights,"","sensitivity");
+    const sensitivity = add("p",scenarios,"","sensitivity");
     sensitivity.setAttribute("aria-live","polite");
     const trials = new Map();
     function compare() {
@@ -334,6 +360,12 @@ export function review(main, history, initial, stages, select, replay) {
     }
     side.onchange = stat.onchange = compare;
     compare();
+    function jumpToAttack(turn) {
+      showTab("timeline");
+      resize();
+      inspect(turn);
+      input.focus();
+    }
     function inspect(t) {
       const turn = Math.max(0, Math.min(events.length, Math.round(t)));
       record.turn = turn;
@@ -352,8 +384,8 @@ export function review(main, history, initial, stages, select, replay) {
       const row = hp[turn],
         e = events[turn - 1];
       showDamage(e,turn);
-      guide.attr("x1", x(turn)).attr("x2", x(turn));
-      dots.attr("cx", x(turn)).attr("cy", (d) => y(percent(row, d.side)));
+      guide?.attr("x1", x(turn)).attr("x2", x(turn));
+      dots?.attr("cx", x(turn)).attr("cy", (d) => y(percent(row, d.side)));
       const actor = e && (e.attacker === 2 ? "Clash" : "P" + (1 + e.attacker));
       const label = e
         ? "Attack " +
@@ -387,7 +419,7 @@ export function review(main, history, initial, stages, select, replay) {
       inspect(x.invert(d3.pointer(event, chart.node())[0])),
     );
     resize = () => {
-      const w = Math.floor(content.clientWidth);
+      const w = input.clientWidth;
       if (width === w || w < 1) return;
       width = w;
       chart
@@ -450,13 +482,15 @@ export function review(main, history, initial, stages, select, replay) {
         .data(series, (d) => d.key)
         .join("circle")
         .attr("r", (d) => (d.side ? 4 : 6))
+        .attr("class", "hp-marker")
         .attr("stroke", "white")
         .attr("fill", (d) => colors[d.side]);
       inspect(record.turn);
     };
     resize();
+    if (!width) inspect(record.turn);
   }
   show(initial);
-  observer.observe(content);
+  observer.observe(timelinePanel);
   return () => observer.disconnect();
 }
