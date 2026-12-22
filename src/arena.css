@@ -1785,3 +1785,30 @@
   #app .lead-step span,#app .health-fill,#app .victory-fill {forced-color-adjust:none}
   #app button:focus-visible {outline-color:Highlight}
 }
+
+/* Keep the full title treatment on the selection screen. */
+#app:not([data-page=roster]) header {
+  display:flex;flex-flow:row nowrap;align-items:center;justify-content:space-between;
+  height:80px;min-height:0;padding:0 3%;gap:8px;
+}
+#app:not([data-page=roster]) header :is(.header-orbs,.live,.brand small){display:none}
+#app:not([data-page=roster]) header .brand h1 {font-size:clamp(23px,6vw,36px);line-height:1.1}
+#app:not([data-page=roster]) header .brand .franchise {font-size:12px}
+#app:not([data-page=roster]) header .motion-toggle {margin:0 0 0 auto}
+#app:not([data-page=roster]) header .shenron-art {top:34%;left:64%;width:min(380px,58vw)}
+#app[data-page=battle] header {height:52px}
+#app[data-page=battle] header :is(.franchise,.shenron-banner){display:none}
+#app[data-page=battle] header .brand h1 {font-size:24px}
+#app header .motion-toggle,#app .save {width:44px;height:44px}
+#app main :is(.btn,.corner,.nav,.mode-tab,.type-toggle,select,.sprite-filter,.profile-link,.scrub) {min-height:44px}
+#app main :is(.corner,.section-heading span,.fighter-stats small,.archive-card b,.rank-row span,.filters .btn.outline) {font-size:12px;line-height:1.3}
+#app main :is(.chart-panel,.stat-chart,.log-panel,.rules) h3 {font-size:13px;letter-spacing:.065em}
+#app main .fighter-card .card-text small.type-label,#app main .pick-badge,#app main .archive-card small {font-size:11px;line-height:1.3}
+@media(max-width:540px){
+ #app main .corner {font-size:clamp(11px,3vw,12px);padding:4px}
+ #app main .filters .btn.outline {font-size:11px}
+ #app:not([data-page=roster]) header .shenron-art {left:73%}
+ #app main .fighter-stats small {font-size:11px}
+}
+#app:not([data-page=roster]) header .brand {width:auto;min-width:0;flex:1 1 auto}
+#app:not([data-page=roster]) header .motion-toggle {position:absolute;right:3%;left:auto;top:50%;transform:translateY(-50%);flex:none}

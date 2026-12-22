@@ -741,10 +741,10 @@ export function director(arena, fighters, quality) {
       const follow = ease(t,.32,.56)*(1-ease(t,.67,.97));
       const finish = final && !clash ? ease(t,.64,.97) : 0;
       const lead = clash || warp ? 0 : (points[actor].x-midpoint);
-      const pushIn = (dramatic ? .135 : rush ? .035 : .065)*gather;
+      const pushIn = (final ? .225 : dramatic ? .17 : rush ? .035 : .065)*gather;
       const approach = rush ? .145 : route.pursuit ? .10 : .052;
       const requested = 1 + strength*(pushIn + approach*focus +
-        (route.reversal ? .068 : .025)*follow + .12*finish + .038*impact);
+        (route.reversal ? .068 : .025)*follow + .18*finish + .055*impact);
       const span = Math.abs(points[0].x-points[1].x);
       const framing = Math.max(w*.21,size*.91);
       zoom = Math.min(requested, Math.max(1,w/(span+framing)));
@@ -753,11 +753,12 @@ export function director(arena, fighters, quality) {
       const center = (w*.5-midpoint)*finish*.55;
       const room = Math.max(0,(w-(span+framing)*zoom)*.5);
       const offset = w*.5-midpoint;
-      shake = Math.sin((t-.55)*105)*impact*(2+route.force*5);
+      const direction = clash ? 0 : Math.sign(points[1-actor].x-points[actor].x);
+      shake = direction * strength * impact * (2+route.force*6) * Math.cos(after*31);
       const desired = strength*(track+bias+center)+shake;
       const limit = w*(.036 + .65*(zoom-1));
       pan = Math.max(offset-room, Math.min(offset+room, Math.max(-limit,Math.min(limit,desired))));
-      landscape.style.transform = "translate3d(" + (pan*.43) + "px,0,0) scale(" +
+      landscape.style.transform = "translate3d(" + (pan*(rush ? .58 : .37)) + "px,0,0) scale(" +
         (1+(zoom-1)*.74) + ")";
     }
     // In performance mode retire the nearly transparent burst early. Keep
