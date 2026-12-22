@@ -32,3 +32,27 @@ html.intro-active,html.intro-active body{overflow:hidden;background:#020509}
 .intro-active #app *{animation-play-state:paused!important}
 #film.coda #skip:focus-visible{background:#101729}
 .replay-intro{flex-shrink:0}
+#film #opening{display:none}
+#film.ready .transport{position:absolute;justify-content:flex-end;background:none}
+#film.ready .transport>:not(#skip),#film.ready video{display:none}
+#film.ready #opening{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:flex-end;
+  padding-bottom:max(17vh,86px);isolation:isolate;background:radial-gradient(ellipse,#453936,#080a12 72%);flex-direction:column
+}
+#opening:before,#opening:after{content:"";position:absolute;inset:0;z-index:-1}
+#opening:before{
+  background:url("../assets/opening.webp") center 46%/cover no-repeat;
+  width:min(100%,122vh);margin:auto;
+  mask-image:linear-gradient(90deg,transparent,#000 24% 76%,transparent)
+}
+#opening:after{background:linear-gradient(#050812ed,transparent 37%,#0a0a151f 50%,#070916de 77%,#050710),radial-gradient(ellipse,transparent 28%,#020413ba)}
+#opening .opening-brand{position:absolute;top:9%;font:italic 950 clamp(17px,3.6vh,38px) Arial,sans-serif;letter-spacing:.08em;color:#ffda7b;text-shadow:0 3px 1px #643016,0 5px 18px #000}
+#opening b{color:#ff4032;font-size:1.35em}
+#film #begin{font:bold italic clamp(15px,2vh,20px) Arial,sans-serif;letter-spacing:.12em;color:#241200;padding:0 32px;min-height:56px;transform:skew(-9deg);border:1px solid #fff7b8;border-radius:5px;background:linear-gradient(#fff0af,#ffba53);box-shadow:0 3px #a75014,0 0 35px #ff990044;transition:transform .2s}
+#film #begin:hover{transform:skew(-9deg) scale(1.04)}
+#film #begin:focus:not(:focus-visible){outline:0}
+#film #begin span{display:inline-block;margin-right:8px;border-left:.68em solid currentColor;border-top:.4em solid transparent;border-bottom:.4em solid transparent}
+#opening small{font-size:10px;letter-spacing:.24em;margin-top:19px;color:#fff2dd;text-shadow:0 1px 3px #000}
+@media(max-aspect-ratio:4/5){#opening:before{mask-image:none}}
+@media(max-height:480px){#film.ready #opening{padding-bottom:14vh}#film #begin{min-height:44px}#opening small{margin-top:12px}#film.ready .transport{padding:8px}}
+@media(prefers-reduced-motion:reduce){#film #begin{transition:none}}

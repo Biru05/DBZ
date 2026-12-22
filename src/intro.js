@@ -5,7 +5,12 @@
   if (!Element.prototype.animate || !window.HTMLVideoElement) return;
   root.insertAdjacentHTML("beforebegin", `<section hidden id="film" role="dialog" aria-modal="true" aria-label="Battleverse opening film">
 <canvas width="40" height="60" aria-hidden="true"></canvas>
-<video playsinline muted preload="none" aria-label="Battleverse introduction"></video>
+<div id="opening">
+  <div class="opening-brand">DRAGON BALL <b>Z</b></div>
+  <button id="begin" aria-describedby="audio-note"><span aria-hidden="true"></span> TAP TO BEGIN</button>
+  <small id="audio-note">PLAYS WITH SOUND</small>
+</div>
+<video playsinline preload="none" aria-label="Battleverse introduction"></video>
 <div id="notice" hidden role="status"></div>
 <div id="impact" hidden>
 <img id="clash" alt="" src="assets/clash.jpg" decoding="async" fetchpriority="low">
@@ -236,6 +241,7 @@
 </svg><div id="pulse"></div></div><div class="transport"><button id="toggle">PLAY</button><time>0:00 / 0:44</time><button id="skip">SKIP INTRO →</button><div class="progress" aria-hidden="true"></div></div>
 </section>`);
   const f = document.getElementById("film");
+  const begin = f.querySelector("#begin");
   const v = f.querySelector("video");
   const canvas = f.querySelector("canvas");
   const ctx = canvas.getContext("2d");
@@ -293,10 +299,22 @@ function showImpact(){
     };
     videoFrame = v.requestVideoFrameCallback(next);
   }
+  // The last second of audio overlaps the logo. Follow the playback clock
+  // if the browser skips the last video frame or lacks frame callbacks.
+  let clockFrame;
+  function checkClash() {
+    if (f.hidden || closing || !impact.hidden || v.paused) return;
+    if (v.currentTime >= 43.93) showImpact();
+    else clockFrame = requestAnimationFrame(checkClash);
+  }
   function update() {
-    const seconds = v.currentTime;
+    const seconds = Math.min(44, v.currentTime);
+    if (seconds >= 43 && impact.hidden) {
+      cancelAnimationFrame(clockFrame);
+      checkClash();
+    }
     time.textContent = "0:" + String(Math.floor(seconds)).padStart(2, "0") + " / 0:44";
-    progress.style.transform = "scaleX(" + Math.min(1, seconds / (v.duration || 44)) + ")";
+    progress.style.transform = "scaleX(" + Math.min(1, seconds / 44) + ")";
   }
   function ambient() {
     if (ctx && !document.hidden && impact.hidden && v.readyState >= 2)
@@ -305,9 +323,11 @@ function showImpact(){
   function finish() {
     if (f.hidden || closing) return;
     closing = true;
+    cancelAnimationFrame(clockFrame);
     clearTimeout(stallTimer);
     clearInterval(ambientTimer);
     v.pause();
+    v.muted = true;
     document.documentElement.classList.remove("intro-active");
     function exit() {
       f.hidden = true;
@@ -343,6 +363,7 @@ function showImpact(){
   }
   function pausePlay() {
     if (closing || !impact.hidden) return;
+    if (f.classList.contains("ready")) return startFilm();
     if (v.paused) attempt();
     else v.pause();
   }
@@ -378,18 +399,27 @@ function showImpact(){
       pausePlay();
     }
   }, true);
-  window.playIntro = () => {
-    if (closing || !f.hidden) return;
-    previous = document.activeElement?.classList.contains("replay-intro") ? document.activeElement : null;
-    root.inert = true;
-    document.documentElement.classList.add("intro-active");
-    f.hidden = false;
-    v.muted = true;
-    v.src = "assets/impact.mp4";
+  function startFilm() {
+    if (closing || f.hidden) return;
+    f.classList.remove("ready");
+    v.muted = false;
+    v.src = "assets/impact.mp4?v=2";
     update();
     awaitImpact();
     toggle.focus({preventScroll: true});
     attempt();
+  }
+  begin.onclick = startFilm;
+  window.playIntro = (event) => {
+    if (closing || !f.hidden) return;
+    previous = event?.currentTarget || null;
+    root.inert = true;
+    document.documentElement.classList.add("intro-active");
+    f.hidden = false;
+    // Replay is already a user gesture, so it needs no second prompt.
+    if (previous) return startFilm();
+    f.classList.add("ready");
+    begin.focus({preventScroll: true});
   };
   window.playIntro();
 })();
