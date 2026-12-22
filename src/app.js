@@ -982,6 +982,9 @@
       S.main.querySelector(".mode-bar").inert = true;
     }
     let foot = E("footer", "", undefined, root);
+    if (S.page === "roster" && window.playIntro) {
+      button("↻ REPLAY INTRO", window.playIntro, foot, "btn outline replay-intro");
+    }
     if (!S.rows.length) foot.style.visibility = "hidden";
     E(
       "span",

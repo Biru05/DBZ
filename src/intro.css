@@ -1,0 +1,34 @@
+html.intro-active,html.intro-active body{overflow:hidden;background:#020509}
+.intro-active #app{visibility:hidden}
+#film[hidden]{display:none!important}
+#film{position:fixed;inset:0;z-index:999999;isolation:isolate;background:#020509;color:#fff;overflow:hidden;font:600 13px system-ui,sans-serif;letter-spacing:1.4px;display:flex;flex-direction:column}
+#film canvas{position:absolute;inset:-10%;width:120%;height:120%;filter:blur(45px) brightness(.38) saturate(1.4);z-index:-1}
+#film video{width:100%;height:100%;min-height:0;object-fit:contain;display:block;flex:1;cursor:pointer}
+#film .transport{display:flex;align-items:center;justify-content:space-between;gap:12px;position:absolute;bottom:0;left:0;right:0;padding:18px max(18px,3vw) max(18px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#03060ed9)}
+
+#film button{font:inherit;letter-spacing:inherit;cursor:pointer;color:white;background:#060b15a8;border:1px solid #ffffff60;border-radius:8px;min-height:44px;padding:0 18px}
+#film #skip{color:#ffda88;border-color:#edbd6580}
+#film button:hover,#film button:focus-visible{border-color:white;background:#273349;outline:2px solid white;outline-offset:2px}
+#film time{font-variant-numeric:tabular-nums;letter-spacing:.04em;flex:1}
+#film .progress{position:absolute;bottom:0;left:0;height:3px;width:100%;transform:scaleX(0);transform-origin:left;background:#ffc762;box-shadow:0 0 9px #ffbd52}
+#film #notice{position:absolute;top:6%;left:50%;transform:translateX(-50%);background:#091120;padding:14px 18px;max-width:90%;text-align:center}
+@media(max-aspect-ratio: 4/5){#film .transport{position:relative;gap:8px;padding:8px 12px max(12px,env(safe-area-inset-bottom));font-size:11px}#film button{padding:0 12px}#film time{text-align:center}}
+#film #impact{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden;isolation:isolate;background:#050818;pointer-events:none}
+#film #impact[hidden]{display:none}
+#impact>*{position:absolute;width:100%;height:100%;max-width:none}
+#impact #clash{object-fit:cover;object-position:50% 49%;opacity:.88}
+#impact #ink{background:radial-gradient(ellipse at 50% 50%,transparent 15%,rgba(3,7,16,.37) 55%,#02030df7 98%),linear-gradient(0deg,#020411ed 1%,#02031584 44%,#0b0e2280 65%,#020310ef),linear-gradient(100deg,#09345985 15%,transparent 49%,#3f0f6977 85%)}
+#impact #insignia{width:min(84vw,165vh,1500px);height:auto;overflow:visible;filter:drop-shadow(0 5px 9px #000c)}
+#impact #pulse{background:radial-gradient(ellipse closest-side,#fff 2%,#ffedcc 13%,#ffe6bdaf 30%,#ffdeaa00 93%)}
+#impact #flare{height:9vh;background:radial-gradient(ellipse at center,#fff9d6 0%,#ffbc5980 8%,#ff922500 58%);transform:translateY(min(8.4vw,16.5vh,150px));mix-blend-mode:screen}
+#impact #flare:before{content:"";position:absolute;top:50%;left:12%;width:76%;height:1px;background:linear-gradient(90deg,transparent,#ffce77,#fff,#ffce77,transparent)}
+#film.coda .transport{background:none;position:absolute;justify-content:flex-end}
+#film.coda .transport>:not(#skip){display:none}
+#film.coda #skip{font-size:11px;border-color:transparent;background:transparent;color:white;opacity:.8}
+#film.coda #skip:focus-visible{opacity:1}
+#film .transport strong{display:none}
+@media(max-aspect-ratio:4/5){#impact #insignia{width:88vw}}
+
+.intro-active #app *{animation-play-state:paused!important}
+#film.coda #skip:focus-visible{background:#101729}
+.replay-intro{flex-shrink:0}
