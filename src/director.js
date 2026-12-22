@@ -278,7 +278,7 @@ export function director(arena, fighters, quality, trimExtras = () => false) {
     ctx.stroke();
   }
 
-  function signature(kind, t, x, dir, target, y, charge, strike, color, size) {
+  function signature(kind, t, x, dir, target, y, charge, strike, color, size, body) {
     const power = 1 - ramp(t, 0.55, 0.76);
     if (power <= 0) return;
     const hand = x + dir * size * 0.3;
@@ -335,7 +335,10 @@ export function director(arena, fighters, quality, trimExtras = () => false) {
         ctx.stroke();
         ctx.restore();
       }
-      glow(hand, y, Math.max(1, charge * scale * 0.3), color);
+      if (body.nearHand) {
+        const wrist = body.nearHand;
+        glow(wrist[0],wrist[1],Math.max(1,charge*scale*.145),color);
+      } else glow(hand, y, Math.max(1, charge * scale * 0.3), color);
       if (t > 0.26) {
         ctx.save();
         ctx.translate(hand, y);
@@ -377,6 +380,19 @@ export function director(arena, fighters, quality, trimExtras = () => false) {
     }
     if (t < 0.29) {
       const twoHands = kind === "flash";
+      if (body.nearHand) {
+        const a = body.nearHand, b = body.farHand;
+        const radius = Math.max(1, size*charge*(twoHands ? .19:.24));
+        if (twoHands) {
+          glow(a[0],a[1],radius,color);
+          glow(b[0],b[1],radius,color);
+        } else {
+          const cast = ease(t,.21,.29);
+          glow(mix((a[0]+b[0])/2,hand,cast),mix((a[1]+b[1])/2,y,cast),radius,color);
+        }
+        if (kind==="warp" && t>.16) streaks(x,y,size,color,t);
+        return;
+      }
       const offset =
         kind === "galick"
           ? -0.23
@@ -442,7 +458,7 @@ export function director(arena, fighters, quality, trimExtras = () => false) {
       source = fighters[i];
     const visible =
       level && !trimExtras() &&
-      !p.hidden &&
+      !p.hidden && !source.classList.contains("articulated") &&
       ((route.rush && p.attacking && t > 0.28 && t < 0.51) ||
         (p.hurt && t > 0.58 && t < 0.76) ||
         (!p.attacking && t > 0.07 && t < 0.16));
@@ -495,6 +511,7 @@ export function director(arena, fighters, quality, trimExtras = () => false) {
     trails.forEach((ghost) => (ghost.hidden = true));
     fighters.forEach((f) => {
       f.querySelector("svg")?.poseAvatar?.("guard");
+      f.classList.remove("articulated");
       f.style.transform = "";
       f.style.opacity = "";
       for (const attr of ["pose", "frame", "motion"]) delete f.dataset[attr];
@@ -928,15 +945,45 @@ export function director(arena, fighters, quality, trimExtras = () => false) {
       if (!fighter.classList.contains("posed")) fighter.firstElementChild.poseAvatar?.(p.motion || pose);
       const baseline = w * (i ? 0.71 : 0.29);
       p.x = (p.x - midpoint) * zoom + midpoint + pan;
+      const fall = final && p.hurt ? ease(t, .72, .985) : 0;
+      // Let the knees absorb a dip without sinking the boots into the ground.
+      if (fighter.drawBody && !p.hidden) {
+        p.lift = ease(p.alt/size,0,.28);
+        p.compression = Math.max(0,-p.alt/size)*240*(1-fall);
+        p.alt += p.compression*size/240;
+      }
       p.alt *= zoom;
       p.y = floor - size * .63 * zoom - p.alt;
       // While airborne, rotate about the torso. Move the pivot back to the
       // feet on landing. A KO falls onto the floor within the camera crop.
-      const fall = final && p.hurt ? ease(t, .72, .985) : 0;
       const pivot = size * zoom * (fall * .42 + (1 - fall) * .34 * clamp(p.alt / (size * .18)));
+      if (fighter.drawBody && !p.hidden) {
+        const power = powering && e.transformed.includes(i) ? intensity : 0;
+        let drawn = false;
+        try {
+          drawn = fighter.drawBody(p,e,t,route,final,power,detail);
+        } catch {
+          // A lost drawing context must never interrupt turn resolution.
+          delete fighter.drawBody;
+          delete p.nearHand;
+          delete p.farHand;
+        }
+        fighter.classList.toggle("articulated",drawn);
+        // The spine already carries the lean. Keep full rotation for a KO.
+        if (drawn) p.tilt *= mix(.09+.29*p.lift,1,fall);
+      }
       const radians = p.tilt * Math.PI / 180;
       const shiftX = pivot * Math.sin(radians);
       const shiftY = pivot * (1 - Math.cos(radians));
+      // Project both wrists through the same camera and pivot as the body.
+      if (p.nearHand) {
+        const unit = size*zoom/240;
+        for (const hand of [p.nearHand,p.farHand]) {
+          const x = hand[0]*p.dir*unit, y = hand[1]*unit;
+          hand[0] = p.x-shiftX+x*Math.cos(radians)-y*Math.sin(radians);
+          hand[1] = floor-p.alt-shiftY+x*Math.sin(radians)+y*Math.cos(radians);
+        }
+      }
       const mirror = p.dir * (i ? -1 : 1);
       fighter.style.transform =
         "translate3d(" +
@@ -1042,7 +1089,7 @@ export function director(arena, fighters, quality, trimExtras = () => false) {
         ctx.translate(-hand, -p.y);
       }
       if (kind)
-        signature(kind, t, p.x, p.dir, reach, p.y, charge, strike, color, reachSize);
+        signature(kind, t, p.x, p.dir, reach, p.y, charge, strike, color, reachSize, p);
       else {
         if (t < 0.55)
           glow(

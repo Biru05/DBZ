@@ -42,6 +42,19 @@ def verify(page):
     pause = ".battle-controls button:nth-child(2)"
     skip = ".battle-controls button:nth-child(3)"
     click(start)
+    page.wait_for_function("document.querySelectorAll('.articulated').length === 2")
+    bodies = page.locator(".duel-body")
+    assert bodies.count() == 2 and bodies.first.is_visible()
+    assert not page.locator(".rig0 .pose").is_visible()
+    pixels = "nodes => nodes.map(node => node.toDataURL())"
+    guard = bodies.evaluate_all(pixels)
+    page.wait_for_timeout(380)
+    assert all(a != b for a,b in zip(guard, bodies.evaluate_all(pixels)))
+    page.emulate_media(reduced_motion="reduce")
+    page.wait_for_selector("#app.motion-off", state="attached")
+    assert not bodies.first.is_visible() and page.locator(".rig0 .pose").is_visible()
+    page.emulate_media(reduced_motion="no-preference")
+    bodies.first.wait_for(state="visible")
     page.wait_for_selector(".impact-stop", timeout=30000)
     page.wait_for_selector(".result.reveal")
     page.wait_for_selector(".counting", state="detached")
@@ -67,7 +80,10 @@ def verify(page):
     assert page.locator(".evo-option:disabled").count() == 2
     assert not page.locator(".rig[data-evolved]").count()
     before = page.locator(".rig1").evaluate("node=>node.style.transform")
+    assert bodies.count() == 2 and bodies.last.is_visible()
+    held = bodies.evaluate_all(pixels)
     page.wait_for_timeout(250)
+    assert bodies.evaluate_all(pixels) == held
     assert page.locator(".rig1").evaluate("node=>node.style.transform") == before
     click(skip)
     result()
@@ -78,6 +94,7 @@ def verify(page):
     assert "11,700" in page.inner_text(".evo-delta")
     assert page.locator(".move-caption").evaluate("node=>node.scrollWidth<=node.clientWidth")
     assert page.locator(".rig1 .golden").count() == 1
+    assert page.locator(".rig1.articulated .duel-body").is_visible()
     page.select_option('[aria-label="Playback speed"]', "4× speed")
     click(pause)
     result()

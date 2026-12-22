@@ -39,7 +39,7 @@
   };
   const activeAnimations = new Set(),
     effectTimers = new Set();
-  const canMove = () => S.motion && !reduced.matches;
+  const canMove = () => S.motion && !prefersReduced;
   function later(fn, ms) {
     let id = setTimeout(() => {
       effectTimers.delete(id);
@@ -207,6 +207,7 @@
     lastFrame,
     debt = 0;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  let prefersReduced = reduced.matches;
   const lowDevice =
     navigator.connection?.saveData || navigator.hardwareConcurrency <= 4;
   let trimExtras = false;
@@ -236,7 +237,10 @@
       activeAnimations.forEach(a => a.cancel());
     }
   }
-  reduced.addEventListener("change", applyQuality);
+  reduced.addEventListener("change", event => {
+    prefersReduced = event.matches;
+    applyQuality();
+  });
   function stop() {
     cancelAnimationFrame(frameId);
     lastFrame = null;
@@ -370,7 +374,7 @@
       if (!sheets.has(src)) {
         const image = new Image();
         image.src = src;
-        sheets.set(src,image.decode());
+        sheets.set(src,image.decode().then(()=>image));
       }
       return sheets.get(src);
     }
@@ -422,6 +426,12 @@
           })
           .catch(() => {}); // The base image remains visible if decoding fails.
       }
+      if (name === "Goku" || name === "Vegeta") {
+        import("./duel.js?v=1").then(({mount}) => {
+          if (rig.isConnected && !S.finished)
+            return mount(rig,name,golden(record),!!S.match.evolution?.[i],decode);
+        }).catch(()=>{}); // Optional joint animation. Keep atlas playback on failure.
+      }
       const entry = rosterPoses.get(name);
       if (entry) {
         const src = "assets/" + entry.sheet + ".webp";
@@ -456,7 +466,7 @@
         })
         .catch(() => {}); // Keep the original poses if optional art fails.
     }
-    import("./director.js?v=21")
+    import("./director.js?v=22")
       .then((module) => {
         if (arena.isConnected && !S.finished)
           scene = module.director(arena, S.fighters, quality, () => trimExtras);
@@ -1501,7 +1511,7 @@
   function stageScreen() {
     if (!navigator.connection?.saveData && !lowDevice) {
       // One small local module. No stage-specific images are prefetched.
-      import("./director.js?v=21").catch(() => {});
+      import("./director.js?v=22").catch(() => {});
     }
 
     E("h2", "screen-title", "SELECT STAGE", S.main);

@@ -2203,3 +2203,19 @@
 #app .fight-running .contact-shadow {
   background: radial-gradient(ellipse, #080914db 0%, #0c0b1688 35%, transparent 70%);
 }
+
+/* 288-unit drawing surface around a 240-unit cell, with room below the feet. */
+.duel-body {
+  display: none;
+  position: absolute;
+  left: 0;
+  bottom: -10%;
+  height: 120%;
+  width: auto;
+  transform: translateX(-50%);
+}
+.rig1 .duel-body { transform: translateX(-50%) scaleX(-1); }
+@media (prefers-reduced-motion: no-preference) {
+  #app:not(.motion-off) .fight-running .articulated .duel-body { display: block; }
+  #app:not(.motion-off) .fight-running .articulated :is(.pose,.avatar) { visibility: hidden; }
+}
