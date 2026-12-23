@@ -6,9 +6,10 @@
   root.insertAdjacentHTML("beforebegin", `<section hidden id="film" role="dialog" aria-modal="true" aria-label="Battleverse opening film">
 <canvas width="40" height="60" aria-hidden="true"></canvas>
 <div id="opening">
-  <button id="begin"><span aria-hidden="true"></span> TAP TO BEGIN</button>
+  <button id="begin" aria-describedby="audio-note"><span aria-hidden="true"></span> TAP TO BEGIN</button>
+  <small id="audio-note">PLAYS WITH SOUND</small>
 </div>
-<video muted playsinline preload="none" aria-label="Battleverse introduction"></video>
+<video playsinline preload="none" aria-label="Battleverse introduction"></video>
 <div id="notice" hidden role="status"></div>
 <div id="impact" hidden>
 <img id="clash" alt="" src="assets/clash.jpg" decoding="async" fetchpriority="low">
@@ -400,8 +401,8 @@ function showImpact(){
   function startFilm() {
     if (closing || f.hidden) return;
     f.classList.remove("ready");
-    v.muted = true;
-    v.src = "assets/impact.mp4?v=3";
+    v.muted = false;
+    v.src = "assets/impact.mp4?v=4";
     update();
     awaitImpact();
     toggle.focus({preventScroll: true});

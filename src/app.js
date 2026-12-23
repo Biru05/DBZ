@@ -993,15 +993,30 @@
       button("↻ REPLAY INTRO", window.playIntro, foot, "btn outline replay-intro");
     }
     const credits = E("details", "credits", undefined, foot);
-    E("summary", "", "Credits & disclaimer", credits);
-    E("p", "", "BATTLEVERSE is an independent, non-commercial fan project exploring data visualisation and simulated battles. It has no affiliation with or endorsement from the Dragon Ball rights holders.", credits);
-    E("p", "", "Dragon Ball characters, branding and third-party artwork belong to their respective owners.", credits);
-    const source = E("p", "", "Opening footage adapted from ", credits);
-    const original = E("a", "", "the original YouTube Short", source);
-    original.href = "https://www.youtube.com/shorts/eCMpv-Co2PQ";
-    original.target = "_blank";
-    original.rel = "noopener noreferrer";
-    source.append(". The silent edit adds the BATTLEVERSE title reveal.");
+    E("summary", "", "Credits & acknowledgements", credits);
+    const panel = E("div", "credit-panel", undefined, credits);
+    function credit(title) {
+      const line = E("p", "", undefined, panel);
+      E("strong", "", title, line);
+      return line;
+    }
+    function link(line, title, href) {
+      const anchor = E("a", "", title, line);
+      anchor.href = href;
+      anchor.target = "_blank";
+      anchor.rel = "noopener noreferrer";
+    }
+    credit("Original franchise").append("Dragon Ball Z · Akira Toriyama, Shueisha & Toei Animation");
+    const intro = credit("Cinematic intro");
+    intro.append("@insertitle99 & @zegidesignai · Created with ");
+    link(intro, "Higgsfield AI", "https://higgsfield.ai/");
+    intro.append(" · ");
+    link(intro, "Source video", "https://www.youtube.com/shorts/eCMpv-Co2PQ");
+    const music = credit("Music");
+    music.append("Firestarter (Empirion Mix) · ");
+    link(music, "The Prodigy", "https://www.youtube.com/@theprodigy");
+    music.append(" · Remixed by Empirion");
+    E("p", "", "BATTLEVERSE is an independent, non-commercial fan project for education, data visualisation and portfolio use. All characters, artwork, music and trademarks belong to their respective owners. The project has no affiliation with or endorsement from the rights holders.", panel);
     if (!S.rows.length) foot.style.visibility = "hidden";
     E(
       "span",

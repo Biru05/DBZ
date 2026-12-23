@@ -70,3 +70,12 @@ html.intro-active,html.intro-active body{overflow:hidden;background:#020509}
 }
 #app footer .credits p { max-width: 74ch; margin: 0 0 8px }
 #app footer .credits a { color: #80e5ff }
+#opening #audio-note { display:block; font:600 11px/1.3 system-ui,sans-serif; letter-spacing:.19em; margin-top:14px; color:#fff2dd; text-shadow:0 1px 4px #000 }
+#app footer .credit-panel {
+  max-width:72ch; text-align:left; padding:16px 20px; border-radius:14px;
+  border:1px solid #ffda9344; background:linear-gradient(125deg,#203247cb,#070f1dec);
+  box-shadow:inset 0 1px #ffffff16,0 8px 25px #0003; backdrop-filter:blur(12px);
+  overflow-wrap:anywhere; white-space:normal;
+}
+#app footer .credit-panel strong {display:block;color:#ffda93;text-transform:uppercase;font-size:11px;letter-spacing:.12em}
+#app footer .credit-panel p:last-child {border-top:1px solid #ffffff26;padding-top:10px;margin:12px 0 0}
